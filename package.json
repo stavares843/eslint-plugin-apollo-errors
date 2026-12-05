@@ -1,0 +1,42 @@
+{
+  "name": "eslint-plugin-apollo-errors",
+  "version": "0.1.0",
+  "description": "ESLint rules that catch Apollo Client GraphQL errors your code silently swallows (errorPolicy 'all' results nobody reads)",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "apollo",
+    "apollo-client",
+    "graphql",
+    "error-handling"
+  ],
+  "license": "MIT",
+  "author": "Sara Tavares",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stavares843/eslint-plugin-apollo-errors.git"
+  },
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "test": "node --test tests/rules/*.test.js",
+    "lint:example": "eslint -c examples/eslint.config.js examples/"
+  },
+  "peerDependencies": {
+    "eslint": ">=8.40.0"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^6.0.3"
+  }
+}

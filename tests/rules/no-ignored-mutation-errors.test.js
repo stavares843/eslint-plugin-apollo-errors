@@ -1,0 +1,231 @@
+'use strict';
+
+const { RuleTester } = require('eslint');
+const rule = require('../../lib/rules/no-ignored-mutation-errors');
+require('../setup');
+
+const ruleTester = new RuleTester({
+  languageOptions: {
+    parser: require('@typescript-eslint/parser'),
+    ecmaVersion: 2022,
+    sourceType: 'module',
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+});
+
+ruleTester.run('no-ignored-mutation-errors', rule, {
+  valid: [
+    // Default policy ('none'): errors throw, a try/catch or rejection handles them.
+    `const [save] = useMutation(SAVE);
+     async function go() { await save(); }`,
+
+    // errorPolicy 'all' and `errors` read from the result.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() {
+       const { errors } = await save();
+       if (errors?.length) throw new Error(errors[0].message);
+     }`,
+
+    // Apollo 4 shape: `error` instead of `errors`.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { data, error } = await save(); if (error) show(error); }`,
+
+    // Result kept whole and `.errors` read later.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const result = await save(); if (result.errors) fail(); }`,
+
+    // Result passed on: whoever receives it decides.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const result = await save(); return result; }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function go() { return save(); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { handle(await save()); }`,
+
+    // Rest element keeps errors.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { data, ...rest } = await save(); log(rest); }`,
+
+    // onError on the hook sees every error.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all', onError: (e) => toast(e.message) });
+     async function go() { await save(); }`,
+
+    // onError at the call site.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { await save({ onError: report }); }`,
+
+    // The hook's own error state is read and rendered.
+    `function C() {
+       const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });
+       return <button onClick={() => save()}>{error?.message}</button>;
+     }`,
+    `function C() {
+       const [save, state] = useMutation(SAVE, { errorPolicy: 'all' });
+       return <button onClick={() => save()}>{state.error?.message}</button>;
+     }`,
+
+    // .then that reads errors.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function go() { save().then(({ errors }) => errors && fail()); }`,
+
+    // errorPolicy 'ignore' drops errors on purpose.
+    `const [track] = useMutation(TRACK, { errorPolicy: 'ignore' });
+     function go() { track(); }`,
+
+    // A call-site errorPolicy of 'none' overrides the hook's 'all'.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { await save({ errorPolicy: 'none' }); }`,
+
+    // Policy we cannot read statically: stay quiet.
+    `const [save] = useMutation(SAVE, { errorPolicy: policy });
+     async function go() { await save(); }`,
+
+    // client.mutate with errors read.
+    `async function go() {
+       const { errors } = await client.mutate({ mutation: SAVE, errorPolicy: 'all' });
+       if (errors) fail();
+     }`,
+
+    // Something that is not Apollo: no mutation/query key.
+    `async function go() { await store.mutate({ errorPolicy: 'all' }); }`,
+
+    // Codegen hook, errors read.
+    `const [save] = useSaveUserMutation({ errorPolicy: 'all' });
+     async function go() { const { errors } = await save(); check(errors); }`,
+    // Codegen hooks off: not recognised.
+    {
+      code: `const [save] = useSaveUserMutation({ errorPolicy: 'all' });
+             async function go() { await save(); }`,
+      options: [{ codegenHooks: false }],
+    },
+    // A hook that is not a mutation.
+    `const [value] = useMutationObserver({ errorPolicy: 'all' }); value();`,
+    // No errorPolicy and no assumeErrorPolicyAll.
+    `const [save] = useMutation(SAVE);
+     function go() { save(); }`,
+  ],
+
+  invalid: [
+    // Awaited inside try/catch, result never read: the catch never sees the error.
+    {
+      code: `function TodoItem() {
+               const [archiveTodo] = useMutation(ARCHIVE_TODO, { errorPolicy: 'all' });
+               const onArchive = async () => {
+                 try {
+                   setBusy(true);
+                   await archiveTodo({ variables: { id } });
+                   setBusy(false);
+                 } catch (e) {
+                   showError(e);
+                 }
+               };
+               return <button onClick={onArchive}>Archive</button>;
+             }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // A GraphQL Code Generator hook: options first, document baked in.
+    {
+      code: `const [archiveTodo] = useArchiveTodoMutation({
+               variables: { id: todo.id },
+               errorPolicy: "all",
+             });
+             const onArchive = async () => {
+               try {
+                 setBusy(true);
+                 await archiveTodo();
+                 await refetchTodos();
+                 setBusy(false);
+               } catch (error) {
+                 showError(error);
+               }
+             };`,
+      errors: [{ messageId: 'ignoredResult', line: 8 }],
+    },
+    // Not awaited either.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             function go() { save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             function go() { void save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // Only data destructured.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const { data } = await save(); use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // Whole result kept, only .data read.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const result = await save(); use(result.data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // .then that ignores errors.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             function go() { save().then(({ data }) => use(data)); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             function go() { save().then(() => done()); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // errorPolicy 'all' set at the call site.
+    {
+      code: `const [save] = useMutation(SAVE);
+             async function go() { await save({ errorPolicy: 'all' }); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // Namespaced hook.
+    {
+      code: `const [save] = Apollo.useMutation(SAVE, { errorPolicy: \`all\` });
+             async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // TypeScript wrappers.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const { data } = (await save()) as Result; use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // Several calls, each reported.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function a() { await save(); }
+             async function b() { const { errors } = await save(); check(errors); }
+             async function c() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }, { messageId: 'ignoredResult' }],
+    },
+    // client.mutate / client.query
+    {
+      code: `async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'all' }); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `async function go() {
+               const { data } = await client.query({ query: GET, errorPolicy: 'all' });
+               return data;
+             }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // Global defaultOptions: errorPolicy 'all' everywhere.
+    {
+      code: `const [save] = useMutation(SAVE);
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // A project wrapper around useMutation.
+    {
+      code: `const [save] = useAppMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save(); }`,
+      options: [{ hooks: ['useAppMutation'] }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});
