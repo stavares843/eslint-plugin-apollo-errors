@@ -1,6 +1,6 @@
 # eslint-plugin-apollo-errors
 
-ESLint rules that catch GraphQL errors your Apollo Client code silently swallows.
+ESLint rules that catch GraphQL errors your Apollo Client code never reads.
 
 With Apollo's default `errorPolicy` (`'none'`), a GraphQL error rejects the
 promise, so a `try/catch` sees it. With `errorPolicy: 'all'`, the same error
@@ -98,7 +98,7 @@ Both rules take the same options.
 
 Before the first release the rules were run on a production React + Apollo 3
 app (1,658 source files, 18 uses of `errorPolicy: 'all'`). They reported 4
-places, all real swallowed errors, and no false positives.
+places, all real errors the code never read, and no false positives.
 
 ## Limits
 
