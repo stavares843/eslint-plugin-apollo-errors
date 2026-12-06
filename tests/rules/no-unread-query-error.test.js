@@ -78,6 +78,7 @@ ruleTester.run('no-unread-query-error', rule, {
     // A literal errorPolicy still counts, wherever the hook comes from.
     `import { useGetUserQuery } from './services/api';
      const { data, error } = useGetUserQuery({ errorPolicy: 'all' });`,
+    `const { data, error: queryError } = useQuery(Q, { errorPolicy: 'all' }); log(queryError);`,
   ],
   invalid: [
     {

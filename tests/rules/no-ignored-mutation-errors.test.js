@@ -172,6 +172,20 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
              async function go() { await save(); }`,
       options: [{ assumeErrorPolicyAll: true }],
     },
+
+    // Result read later: in a callback, or through an outer variable.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const r = await save(); setTimeout(() => { if (r?.errors?.length) fail(); }); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     let outer; async function go() { outer = await save(); } function later() { return outer?.errors; }`,
+    // The mutate function handed on.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     run(save);`,
+    // errors renamed with a default.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { errors: e = [] } = await save(); if (e.length) fail(); }`,
+    // The whole tuple returned from a custom hook.
+    `function useSave() { return useMutation(SAVE, { errorPolicy: 'all' }); }`,
   ],
 
   invalid: [
@@ -405,6 +419,12 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
              const [save] = useUpdatePostMutation();
              async function go() { await save({ errorPolicy: 'all' }); }`,
       options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // Optional call.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save?.(); }`,
       errors: [{ messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.
