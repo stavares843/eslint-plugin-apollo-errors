@@ -333,12 +333,43 @@ ruleTester.run('no-unread-query-error: Apollo modules', rule, {
 
 // An alias reassigned after its initialiser may call something else.
 ruleTester.run('no-unread-query-error: reassigned alias', rule, {
-  valid: [],
+  valid: [
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+     let run = load; run = other;
+     async function g() { await run(); }`,
+  ],
   invalid: [
     {
       code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
              let run = load;
              async function g() { await run(); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});
+
+// A lazy execute function that is never called here, only handed on.
+ruleTester.run('no-unread-query-error: lazy execute handed on', rule, {
+  valid: [
+    `function useThing() { const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); return { load, data }; }`,
+    `function C() { const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); return <Child load={load} data={data} />; }`,
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); register(load);`,
+    // One escape the receiver may read is enough.
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+     const C = () => <button onClick={load}>{data?.name}</button>;
+     export const api = { load };`,
+  ],
+  invalid: [
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             el.addEventListener('click', load);
+             setTimeout(load, 100);`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             const run = load;
+             const C = () => <button onClick={run}>{data?.name}</button>;`,
       errors: [{ messageId: 'unreadError' }],
     },
   ],
