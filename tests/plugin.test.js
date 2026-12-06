@@ -29,3 +29,29 @@ for (const rule of Object.keys(plugin.rules)) {
     assert.deepStrictEqual(lintWith(rule, { codegenModules: ['^@app/gql$'], apolloModules: ['^@/lib/apollo$'] }), []);
   });
 }
+
+// The eslintrc config (ESLint 8's default, and ESLint 9's legacy mode):
+// `extends: ['plugin:apollo-errors/legacy-recommended']` must load and run both rules.
+test('legacy-recommended works through eslintrc', async () => {
+  const { loadESLint } = require('eslint');
+  const LegacyESLint = await loadESLint({ useFlatConfig: false });
+  const eslint = new LegacyESLint({
+    cwd: __dirname,
+    useEslintrc: false,
+    plugins: { 'apollo-errors': plugin },
+    overrideConfig: {
+      extends: ['plugin:apollo-errors/legacy-recommended'],
+      parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+    },
+  });
+  const code = `
+    const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+    async function go() { await save(); }
+    const { data } = useQuery(GET, { errorPolicy: 'all' });
+  `;
+  const [result] = await eslint.lintText(code, { filePath: 'example.js' });
+  assert.deepStrictEqual(
+    result.messages.map((m) => m.ruleId).sort(),
+    ['apollo-errors/no-ignored-mutation-errors', 'apollo-errors/no-unread-query-error'],
+  );
+});
