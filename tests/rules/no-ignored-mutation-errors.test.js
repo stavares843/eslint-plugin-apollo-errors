@@ -123,6 +123,14 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
      async function go() { await save(callOpts); }`,
     // A spread after errorPolicy may override it.
     `async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'all', ...opts }); }`,
+
+    // A computed string key reads errors too.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { ['errors']: errs } = await save(); if (errs) fail(); }`,
+    // Hook state with a default value.
+    `const [save, { error } = {}] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { await save(); }
+     render(error);`,
   ],
 
   invalid: [
@@ -275,6 +283,18 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     {
       code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
              async function go() { await save({ variables: { id } }); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // A computed key that is not errors.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const { ['data']: d } = await save(); use(d); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // Hook state with a default that does not read error.
+    {
+      code: `const [save, { loading } = {}] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save(); }`,
       errors: [{ messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.
