@@ -358,6 +358,13 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
              setTimeout(() => save(), 100);`,
       errors: [{ messageId: 'ignoredResult' }, { messageId: 'ignoredResult' }],
     },
+    // Calls through a plain alias.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             const doSave = save;
+             async function go() { await doSave(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
     // A project wrapper around useMutation.
     {
       code: `const [save] = useAppMutation(SAVE, { errorPolicy: 'all' });
