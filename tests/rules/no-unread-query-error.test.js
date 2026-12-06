@@ -82,8 +82,19 @@ ruleTester.run('no-unread-query-error', rule, {
     `const { data, error = null } = useQuery(Q, { errorPolicy: 'all' }); log(error);`,
     `const { data, error: { message } = {} } = useQuery(Q, { errorPolicy: 'all' }); log(message);`,
     `const { data, ...rest } = useQuery(Q, { errorPolicy: 'all' }); if (rest.error) fail();`,
+    // Client defaults that do not cover watchQuery.
+    `const client = new ApolloClient({ defaultOptions: { query: { errorPolicy: 'all' } } });
+     const { data } = useQuery(GET);`,
+    `const client = new ApolloClient({ defaultOptions: { watchQuery: { errorPolicy: 'all' } } });
+     const { data } = useQuery(GET, { errorPolicy: 'none' });`,
   ],
   invalid: [
+    // defaultOptions.watchQuery on an ApolloClient created in the same file.
+    {
+      code: `const client = new ApolloClient({ cache, defaultOptions: { watchQuery: { errorPolicy: 'all' } } });
+             function C() { const { data } = useQuery(GET); return data; }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
     // Some calls read their result, but `onClick={load}` drops one.
     {
       code: `function C() {

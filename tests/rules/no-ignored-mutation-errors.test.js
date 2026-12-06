@@ -224,9 +224,38 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
      async function go() { await Other.all([save()]); }`,
     `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
      const go = () => Promise.all([save()]);`,
+    // Client defaults that do not resolve errors, or only for other operations.
+    `const client = new ApolloClient({ cache, defaultOptions: { watchQuery: { errorPolicy: 'all' } } });
+     const [save] = useMutation(SAVE);
+     async function go() { await save(); await client.mutate({ mutation: SAVE }); }`,
+    `const client = new ApolloClient({ cache, defaultOptions: { mutate: { errorPolicy: 'none' } } });
+     async function go() { await client.mutate({ mutation: SAVE }); }`,
+    `const client = new ApolloClient(config);
+     async function go() { await client.mutate({ mutation: SAVE }); }`,
+    `const client = new ApolloClient({ defaultOptions });
+     async function go() { await client.mutate({ mutation: SAVE }); }`,
+    // A literal errorPolicy at the call site wins over the client default.
+    `const client = new ApolloClient({ defaultOptions: { mutate: { errorPolicy: 'all' } } });
+     async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'none' }); }`,
   ],
 
   invalid: [
+    // defaultOptions on an ApolloClient created in the same file.
+    {
+      code: `const client = new ApolloClient({ cache, defaultOptions: { mutate: { errorPolicy: 'all' } } });
+             const [save] = useMutation(SAVE);
+             async function go() { await save(); await client.mutate({ mutation: SAVE }); }`,
+      errors: [{ messageId: 'ignoredResult' }, { messageId: 'ignoredResult' }],
+    },
+    {
+      code: `import * as Apollo from '@apollo/client';
+             const client = new Apollo.ApolloClient({
+               cache,
+               defaultOptions: { query: { errorPolicy: 'all' } } as DefaultOptions,
+             });
+             async function go() { const { data } = await client.query({ query: GET }); use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
     // `onClick={save}`: React drops the promise, and with it the errors.
     {
       code: `function C() {

@@ -121,6 +121,25 @@ Both rules take the same options.
 }]
 ```
 
+### `errorPolicy` set in the client's `defaultOptions`
+
+```js
+const client = new ApolloClient({
+  cache,
+  defaultOptions: {
+    watchQuery: { errorPolicy: 'all' }, // useQuery, useLazyQuery, ...
+    query: { errorPolicy: 'all' },      // client.query
+    mutate: { errorPolicy: 'all' },     // useMutation, client.mutate
+  },
+});
+```
+
+When the client is created in the same file as the code being linted, the
+rules read these defaults and check calls without an explicit `errorPolicy`
+as if they had the default. Usually the client lives in its own file, and
+a rule only sees one file at a time, so set `assumeErrorPolicyAll: true`
+for those projects. An explicit `errorPolicy` on a call always wins.
+
 ### `assumeErrorPolicyAll` and hooks from other libraries
 
 Many libraries have hooks with the same names: TanStack Query's `useQuery`

@@ -55,7 +55,7 @@ const [save] = useMutation(SAVE); // default policy: errors throw
 
 ## Options
 
-- `assumeErrorPolicyAll` (default `false`): treat calls without an explicit `errorPolicy` as `'all'`, for clients that set it in `defaultOptions`.
+- `assumeErrorPolicyAll` (default `false`): treat calls without an explicit `errorPolicy` as `'all'`, for clients that set it in `defaultOptions`. An `ApolloClient` created in the same file with `defaultOptions.mutate` (or `defaultOptions.query`, for `client.query`) set to `errorPolicy: 'all'` is picked up without the option.
 - `codegenHooks` (default `true`): recognise GraphQL Code Generator hooks named `use*Mutation`.
 - `hooks` (default `[]`): extra mutation hook names, for your own wrappers.
 - `codegenModules` (default `['(^|/)generated(/|$)', '(^|/)__generated__(/|$)']`, a `generated` or `__generated__` path segment): regular expression sources for the modules generated hooks are imported from. Non-Apollo codegen (RTK Query, urql, TanStack Query) that writes to those folders matches the default too, so a project that has it there must set this option explicitly. With `assumeErrorPolicyAll` and no literal `errorPolicy`, a hook is checked only if it is listed in `hooks`, is one of Apollo's own hooks imported from an Apollo package or a module matching `apolloModules` (or not imported at all), or is a generated hook imported from a module matching one of these. This keeps hooks from other libraries (TanStack Query, RTK Query) out. See the [README](../../README.md#assumeerrorpolicyall-and-hooks-from-other-libraries).

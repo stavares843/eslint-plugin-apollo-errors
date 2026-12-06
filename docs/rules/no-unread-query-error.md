@@ -70,7 +70,7 @@ await load();
 
 ## Options
 
-Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`, `codegenModules`, `apolloModules`. A name in `hooks` that ends in `LazyQuery` is treated as a lazy query (`[execute, state]`); any other name as a plain query.
+Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`, `codegenModules`, `apolloModules`. A name in `hooks` that ends in `LazyQuery` is treated as a lazy query (`[execute, state]`); any other name as a plain query. An `ApolloClient` created in the same file with `defaultOptions.watchQuery.errorPolicy` set to `'all'` counts like `assumeErrorPolicyAll`.
 
 With `assumeErrorPolicyAll`, a hook without a literal `errorPolicy` is only
 checked when it comes from Apollo: one of Apollo's own hooks imported from
