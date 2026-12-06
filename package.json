@@ -32,7 +32,7 @@
     "prebuild": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "tsc -p tsconfig.build.json",
     "pretest": "npm run build",
-    "test": "node --import tsx --test tests/*.test.js tests/rules/*.test.js",
+    "test": "node --import tsx --test tests/*.test.ts tests/rules/*.test.ts",
     "prepublishOnly": "npm test"
   },
   "peerDependencies": {

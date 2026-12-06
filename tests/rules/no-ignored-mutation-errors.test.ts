@@ -1,11 +1,10 @@
-'use strict';
-
-const { RuleTester } = require('../setup');
-const rule = require('../../dist/rules/no-ignored-mutation-errors');
+import { RuleTester } from '../setup';
+import parser = require('@typescript-eslint/parser');
+import rule = require('../../dist/rules/no-ignored-mutation-errors');
 
 const ruleTester = new RuleTester({
   languageOptions: {
-    parser: require('@typescript-eslint/parser'),
+    parser,
     ecmaVersion: 2022,
     sourceType: 'module',
     parserOptions: { ecmaFeatures: { jsx: true } },

@@ -1,15 +1,14 @@
-'use strict';
-
-const { RuleTester } = require('../setup');
-const path = require('node:path');
-const rule = require('../../dist/rules/no-unread-query-error');
+import { RuleTester } from '../setup';
+import path = require('node:path');
+import parser = require('@typescript-eslint/parser');
+import rule = require('../../dist/rules/no-unread-query-error');
 
 const apollo4File = path.join(__dirname, '../fixtures/apollo4/src/App.tsx');
 const apollo3File = path.join(__dirname, '../fixtures/apollo3-dev/src/App.tsx');
 
 const ruleTester = new RuleTester({
   languageOptions: {
-    parser: require('@typescript-eslint/parser'),
+    parser,
     ecmaVersion: 2022,
     sourceType: 'module',
     parserOptions: { ecmaFeatures: { jsx: true } },
