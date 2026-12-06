@@ -188,6 +188,29 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
   ],
 
   invalid: [
+    // The hook's `error` is destructured but never used, so it does not handle anything.
+    {
+      code: `const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save, { loading, error: saveError }] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save(); }
+             render(loading);`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // `errors` destructured from the result but never used.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const { data, errors } = await save(); use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             save().then(({ data, error }) => use(data));`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
     // Awaited inside try/catch, result never read: the catch never sees the error.
     {
       code: `function TodoItem() {

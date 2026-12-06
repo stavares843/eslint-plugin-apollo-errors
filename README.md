@@ -55,6 +55,10 @@ as an argument). Options they cannot read in full, such as a spread
 (`{ errorPolicy: 'all', ...withToast }`) or a variable passed at the call
 site (`save(callOpts)`), may carry `onError`, so those are left alone too.
 
+Reading means using: `error` or `errors` destructured into a variable that
+is never used does not count, so `const { data, error } = useQuery(...)`
+with `error` unused is reported.
+
 A `.catch()` or `.finally()` on the call does not count as handling: with
 `errorPolicy: 'all'` the promise resolves, so `.catch` never runs, and both
 pass the result through. The rules follow it to where it is used, so

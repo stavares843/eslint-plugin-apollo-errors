@@ -17,6 +17,8 @@ const [save] = useMutation(SAVE, { errorPolicy: 'all' });
 await save();                              // result discarded
 const { data } = await save();             // errors never read
 save().then(({ data }) => use(data));      // errors never read
+const { data, errors } = await save();     // errors destructured but never used
+const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' }); // hook error never used
 
 await save().catch(showToast);             // .catch never runs: the promise resolves
 <button onClick={() => save()} />          // React drops the returned result

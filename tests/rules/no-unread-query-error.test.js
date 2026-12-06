@@ -14,7 +14,7 @@ const ruleTester = new RuleTester({
 
 ruleTester.run('no-unread-query-error', rule, {
   valid: [
-    `const { data, error } = useQuery(GET, { errorPolicy: 'all' });`,
+    `const { data, error } = useQuery(GET, { errorPolicy: 'all' }); render(error);`,
     `const { data, ...rest } = useQuery(GET, { errorPolicy: 'all' }); show(rest);`,
     `const result = useQuery(GET, { errorPolicy: 'all' }); if (result.error) fail();`,
     `const result = useQuery(GET, { errorPolicy: 'all' }); return result;`,
@@ -22,10 +22,10 @@ ruleTester.run('no-unread-query-error', rule, {
     `const { data } = useQuery(GET);`,
     `const { data } = useQuery(GET, { errorPolicy: 'ignore' });`,
     `const { data } = useQuery(GET, { errorPolicy: policy });`,
-    `const [load, { data, error }] = useLazyQuery(GET, { errorPolicy: 'all' });`,
-    `const { data, error } = Apollo.useQuery(GET, { errorPolicy: 'all' });`,
-    `const { data, error } = useGetUserQuery({ errorPolicy: 'all' });`,
-    `const [load, { data, error }] = useGetUserLazyQuery({ errorPolicy: 'all' });`,
+    `const [load, { data, error }] = useLazyQuery(GET, { errorPolicy: 'all' }); render(error);`,
+    `const { data, error } = Apollo.useQuery(GET, { errorPolicy: 'all' }); if (error) fail();`,
+    `const { data, error } = useGetUserQuery({ errorPolicy: 'all' }); render(error);`,
+    `const [load, { data, error }] = useGetUserLazyQuery({ errorPolicy: 'all' }); render(error);`,
     // A spread may carry onError, or override errorPolicy.
     `const { data } = useQuery(Q, { errorPolicy: 'all', ...withErrorToast });`,
     `const { data } = useGetUserQuery({ ...withErrorToast, errorPolicy: 'all' });`,
@@ -42,7 +42,7 @@ ruleTester.run('no-unread-query-error', rule, {
      render(error);`,
     // A custom lazy wrapper: the tuple's state reads error.
     {
-      code: `const [load, { data, error }] = useAppLazyQuery(Q, { errorPolicy: 'all' });`,
+      code: `const [load, { data, error }] = useAppLazyQuery(Q, { errorPolicy: 'all' }); render(error);`,
       options: [{ hooks: ['useAppLazyQuery'] }],
     },
     // assumeErrorPolicyAll only covers hooks that come from Apollo or codegen.
@@ -76,10 +76,32 @@ ruleTester.run('no-unread-query-error', rule, {
     },
     // A literal errorPolicy still counts, wherever the hook comes from.
     `import { useGetUserQuery } from './services/api';
-     const { data, error } = useGetUserQuery({ errorPolicy: 'all' });`,
+     const { data, error } = useGetUserQuery({ errorPolicy: 'all' }); render(error);`,
     `const { data, error: queryError } = useQuery(Q, { errorPolicy: 'all' }); log(queryError);`,
+    // A destructured error counts once it is read, also through a default or a nested pattern.
+    `const { data, error = null } = useQuery(Q, { errorPolicy: 'all' }); log(error);`,
+    `const { data, error: { message } = {} } = useQuery(Q, { errorPolicy: 'all' }); log(message);`,
+    `const { data, ...rest } = useQuery(Q, { errorPolicy: 'all' }); if (rest.error) fail();`,
   ],
   invalid: [
+    // `error` destructured but never used: the error is still lost.
+    {
+      code: `const { data, error } = useQuery(Q, { errorPolicy: 'all' }); render(data);`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const { data, error: queryError } = useGetUserQuery({ errorPolicy: 'all' });`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const [load, { data, error }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             async function go() { const { data } = await load(); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const { data, ...rest } = useQuery(Q, { errorPolicy: 'all' }); log(rest.data);`,
+      errors: [{ messageId: 'unreadError' }],
+    },
     {
       code: `const { data, loading } = useQuery(GET, { errorPolicy: 'all' });`,
       errors: [{ messageId: 'unreadError' }],

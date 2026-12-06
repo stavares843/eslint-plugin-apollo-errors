@@ -17,6 +17,8 @@ const { data, loading } = useQuery(GET_ITEMS, { errorPolicy: 'all' });
 const { data } = useGetTodosQuery({ errorPolicy: 'all' });
 
 const [load, { data }] = useLazyQuery(GET_ITEMS, { errorPolicy: 'all' });
+
+const { data, error } = useQuery(GET_ITEMS, { errorPolicy: 'all' }); // error never used
 ```
 
 ## Correct
