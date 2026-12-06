@@ -103,6 +103,26 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     // No errorPolicy and no assumeErrorPolicyAll.
     `const [save] = useMutation(SAVE);
      function go() { save(); }`,
+
+    // A spread in the hook options may carry onError (or override errorPolicy).
+    `const withToast = { onError: toast };
+     const [save] = useMutation(SAVE, { errorPolicy: 'all', ...withToast });
+     async function go() { await save(); }`,
+    `const [save] = useMutation(SAVE, { [key]: 'all', errorPolicy: 'all', ...rest });
+     async function go() { await save(); }`,
+    {
+      code: `const [save] = useMutation(SAVE, { ...base });
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    // Call-site options the rule cannot read in full: a variable or a spread.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go(callOpts) { await save({ variables: v, ...callOpts }); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const callOpts = { onError: toast };
+     async function go() { await save(callOpts); }`,
+    // A spread after errorPolicy may override it.
+    `async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'all', ...opts }); }`,
   ],
 
   invalid: [
@@ -244,6 +264,17 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     {
       code: `const [save] = useMutation(SAVE);
              async function go() { await save({ errorPolicy: 'all' } as const); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // A spread before an explicit errorPolicy cannot override it.
+    {
+      code: `async function go() { await client.mutate({ ...opts, mutation: SAVE, errorPolicy: 'all' }); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // Plain call-site options without onError are still checked.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save({ variables: { id } }); }`,
       errors: [{ messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.

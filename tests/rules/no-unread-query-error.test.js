@@ -27,6 +27,9 @@ ruleTester.run('no-unread-query-error', rule, {
     `const { data, error } = Apollo.useQuery(GET, { errorPolicy: 'all' });`,
     `const { data, error } = useGetUserQuery({ errorPolicy: 'all' });`,
     `const [load, { data, error }] = useGetUserLazyQuery({ errorPolicy: 'all' });`,
+    // A spread may carry onError, or override errorPolicy.
+    `const { data } = useQuery(Q, { errorPolicy: 'all', ...withErrorToast });`,
+    `const { data } = useGetUserQuery({ ...withErrorToast, errorPolicy: 'all' });`,
   ],
   invalid: [
     {
