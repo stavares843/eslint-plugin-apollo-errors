@@ -476,3 +476,37 @@ ruleTester.run('no-ignored-mutation-errors: default codegenModules', rule, {
     },
   ],
 });
+
+ruleTester.run('no-ignored-mutation-errors: Apollo modules', rule, {
+  valid: [
+    {
+      code: `import { useMutation } from '@/lib/apollo';
+             const [save] = useMutation(S);
+             async function g() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+  ],
+  invalid: [
+    {
+      code: `const { useMutation } = require('@apollo/client');
+             const [save] = useMutation(S);
+             async function g() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `import { useMutation } from 'react-apollo';
+             const [save] = useMutation(S);
+             async function g() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `import { useMutation } from '@/lib/apollo';
+             const [save] = useMutation(S);
+             async function g() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true, apolloModules: ['^@/lib/apollo$'] }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});

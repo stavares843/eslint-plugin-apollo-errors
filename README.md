@@ -105,6 +105,9 @@ Both rules take the same options.
   // Modules your generated hooks are imported from, as regular expression
   // sources. Only used with assumeErrorPolicyAll, see below.
   codegenModules: ['(^|/)generated(/|$)', '(^|/)__generated__(/|$)'],
+  // Your own modules that re-export Apollo's hooks, e.g. ['^@/lib/apollo$'].
+  // Only used with assumeErrorPolicyAll, see below.
+  apolloModules: [],
 }]
 ```
 
@@ -119,7 +122,9 @@ when it shows it is Apollo's:
 - a name listed in `hooks`: always;
 - Apollo's own hooks (`useQuery`, `useMutation`, `useLazyQuery`, ...): when
   imported from `@apollo/client` (or a subpath such as
-  `@apollo/client/react`), or when the file does not import them at all;
+  `@apollo/client/react`), `@apollo/react-hooks` or `react-apollo`, or from
+  a module matching one of `apolloModules`, or when the file does not import
+  them at all;
 - generated hooks (`use*Query`, `use*Mutation`, ...): when imported from a
   module that matches one of `codegenModules`. The default matches a
   `generated` or `__generated__` path segment, such as
@@ -128,6 +133,17 @@ when it shows it is Apollo's:
 
 If your generated hooks live somewhere else, set `codegenModules`, for
 example `['^@app/gql$']`. Setting it replaces the default.
+
+Imports count in any of these forms: `import { useQuery } from 'm'`,
+`import * as Apollo from 'm'`, TypeScript's `import Apollo = require('m')`,
+and CommonJS `const { useQuery } = require('m')` or
+`const Apollo = require('m')`.
+
+If your app wraps Apollo in a module of its own that re-exports the hooks
+(`export { useQuery, useMutation } from '@apollo/client'` in
+`@/lib/apollo`), list it in `apolloModules`, for example
+`['^@/lib/apollo$']`. It applies to Apollo's own hook names only;
+generated hook names are matched against `codegenModules`.
 
 **Other codegen in the same folders.** The default looks only at the path,
 not at what generated the file. RTK Query, urql and TanStack Query codegen

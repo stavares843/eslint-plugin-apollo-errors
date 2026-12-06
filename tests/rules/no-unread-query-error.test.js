@@ -258,3 +258,75 @@ ruleTester.run('no-unread-query-error: default codegenModules', rule, {
     },
   ],
 });
+
+// Where Apollo's own hook names may come from under assumeErrorPolicyAll.
+ruleTester.run('no-unread-query-error: Apollo modules', rule, {
+  valid: [
+    // A local re-export is not trusted until apolloModules lists it.
+    {
+      code: `import { useQuery } from '@/lib/apollo'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    // codegenModules covers generated names, not Apollo's own.
+    {
+      code: `import { useQuery } from '@/lib/apollo'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['lib/apollo'] }],
+    },
+    // apolloModules covers Apollo's own names, not generated ones.
+    {
+      code: `import { useGetUserQuery } from '@/lib/apollo'; const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true, apolloModules: ['^@/lib/apollo$'] }],
+    },
+    // A barrel of generated hooks is silent unless configured.
+    {
+      code: `import { useGetUserQuery } from '@/hooks'; const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `const { useQuery } = require('@tanstack/react-query'); const { data } = useQuery({ queryKey: ['x'], queryFn });`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    // Nested destructuring of a require is not a direct export.
+    {
+      code: `const { hooks: { useQuery } } = require('@apollo/client'); const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+  ],
+  invalid: [
+    {
+      code: `import { useQuery } from '@apollo/react-hooks'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useQuery } from 'react-apollo'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useQuery } from '@apollo/client/react/hooks'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const { useQuery } = require('@apollo/client'); const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const Apollo = require('@apollo/client'); const { data } = Apollo.useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useQuery } from '@/lib/apollo'; const { data } = useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true, apolloModules: ['^@/lib/apollo$'] }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useGetUserQuery } from '@/hooks'; const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['^@/hooks$'] }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});
