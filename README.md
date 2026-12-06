@@ -217,6 +217,16 @@ destructuring, `await`, `.then`, `.catch` and `.finally`, but not across
 function boundaries. If the result leaves the function, the rule assumes the
 receiver handles it.
 
+## Contributing
+
+The source is TypeScript in `src/`, compiled to `dist/` with its type
+declarations. `npm test` builds first and then runs the tests against `dist/`.
+
+```sh
+npm install
+npm test
+```
+
 ## License
 
 MIT
