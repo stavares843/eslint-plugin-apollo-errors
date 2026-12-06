@@ -131,6 +131,17 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     `const [save, { error } = {}] = useMutation(SAVE, { errorPolicy: 'all' });
      async function go() { await save(); }
      render(error);`,
+
+    // .catch / .finally pass the result through to code that reads it.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { errors } = await save().catch(toastError); check(errors); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function go() { save().finally(done).then(({ errors }) => check(errors)); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function go() { return save().catch(toastError); }`,
+    // A logical expression used as a condition: someone reads the value.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { if (cond && (await save()).errors) fail(); }`,
   ],
 
   invalid: [
@@ -295,6 +306,28 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     {
       code: `const [save, { loading } = {}] = useMutation(SAVE, { errorPolicy: 'all' });
              async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // .catch only sees rejections, which errorPolicy 'all' does not produce.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save().catch(toastError); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await save().finally(() => setBusy(false)); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const { data } = await save().catch(toastError).finally(done); use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    // Right operand of a logical expression statement.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { cond && await save(); }`,
       errors: [{ messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.
