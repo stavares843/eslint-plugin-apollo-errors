@@ -41,6 +41,11 @@ ruleTester.run('no-unread-query-error', rule, {
     // Lazy state with a default.
     `const [load, { error } = {}] = useLazyQuery(Q, { errorPolicy: 'all' });
      render(error);`,
+    // A custom lazy wrapper: the tuple's state reads error.
+    {
+      code: `const [load, { data, error }] = useAppLazyQuery(Q, { errorPolicy: 'all' });`,
+      options: [{ hooks: ['useAppLazyQuery'] }],
+    },
   ],
   invalid: [
     {
@@ -110,6 +115,12 @@ ruleTester.run('no-unread-query-error', rule, {
     {
       code: `const [load, { data } = {}] = useLazyQuery(Q, { errorPolicy: 'all' });
              async function go() { const { data: d } = await load(); use(d); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    // A custom hook ending in LazyQuery is treated as lazy.
+    {
+      code: `const [load, { data }] = useAppLazyQuery(Q, { errorPolicy: 'all' });`,
+      options: [{ hooks: ['useAppLazyQuery'] }],
       errors: [{ messageId: 'unreadError' }],
     },
   ],

@@ -60,4 +60,4 @@ await load();
 
 ## Options
 
-Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`.
+Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`. A name in `hooks` that ends in `LazyQuery` is treated as a lazy query (`[execute, state]`); any other name as a plain query.
