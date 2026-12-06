@@ -22,7 +22,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm install
+      # Build against ESLint 9, whose bundled types the source imports; ESLint 8 ships none.
+      - run: npm run build
       - if: matrix.eslint != '9'
         run: npm install --no-save eslint@${{ matrix.eslint }}
       - run: node -e "console.log('eslint', require('eslint/package.json').version)"
-      - run: npm test
+      # The build above is what is tested, so skip the pretest rebuild.
+      - run: npm test --ignore-scripts
