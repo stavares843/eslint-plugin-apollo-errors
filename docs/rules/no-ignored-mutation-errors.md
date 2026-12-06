@@ -20,6 +20,7 @@ save().then(({ data }) => use(data));      // errors never read
 
 await save().catch(showToast);             // .catch never runs: the promise resolves
 <button onClick={() => save()} />          // React drops the returned result
+<button onClick={function () { return save(); }} />
 
 await client.mutate({ mutation: SAVE, errorPolicy: 'all' });
 ```
@@ -38,6 +39,8 @@ const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });
 
 return save(); // the caller decides
 
+<ConfirmButton onConfirm={() => save()} /> // the component may read the result
+
 const [save] = useMutation(SAVE); // default policy: errors throw
 ```
 
@@ -52,6 +55,17 @@ const [save] = useMutation(SAVE); // default policy: errors throw
 Hook options or call-site options the rule cannot read in full (a spread
 such as `{ errorPolicy: 'all', ...withToast }`, or `save(callOpts)`) may carry
 `onError`, so they are not reported.
+
+### Event handlers
+
+A handler that returns the call (`() => save()`, `() => { return save(); }`,
+`function () { return save(); }`) passes the result to whoever calls it.
+The rule reports it only when that caller certainly drops the value: an
+`on*` prop of a DOM element written in lowercase (`<button>`, `<form>`), or
+a callback to `addEventListener`, `setTimeout` or `setInterval`. An `on*`
+prop of a component (`<ConfirmButton onConfirm={...}>`, `<UI.Button>`) is
+not reported, because the component may await the promise and read
+`errors`. If yours does not, read the result inside the handler.
 
 `errorPolicy: 'ignore'` is treated as a deliberate choice and not reported. An
 `errorPolicy` that is not a literal is not reported either.

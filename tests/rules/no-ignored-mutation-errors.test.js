@@ -531,3 +531,33 @@ ruleTester.run('no-ignored-mutation-errors: reassigned alias', rule, {
     },
   ],
 });
+
+// on* handlers: only a DOM element certainly drops what the handler returns.
+ruleTester.run('no-ignored-mutation-errors: on* handlers', rule, {
+  valid: [
+    `function C() { const [save] = useMutation(S, { errorPolicy: 'all' }); return <ConfirmButton onConfirm={() => save()} />; }`,
+    `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <Formik onSubmit={(v) => save({ variables: v })} />;`,
+    `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <UI.Button onClick={() => save()} />;`,
+    `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <Dialog onConfirm={function () { return save(); }} />;`,
+    // A returned result outside an event handler is the caller's to read.
+    `const [save] = useMutation(S, { errorPolicy: 'all' }); function run() { return save(); }`,
+  ],
+  invalid: [
+    {
+      code: `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <b onClick={function () { return save(); }} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <b onClick={function () { save(); }} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(S, { errorPolicy: 'all' }); const C = () => <button onClick={() => { return save(); }} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(S, { errorPolicy: 'all' }); el.addEventListener('click', function () { return save(); });`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});

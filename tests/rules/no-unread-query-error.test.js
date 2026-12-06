@@ -374,3 +374,16 @@ ruleTester.run('no-unread-query-error: lazy execute handed on', rule, {
     },
   ],
 });
+
+ruleTester.run('no-unread-query-error: on* handlers', rule, {
+  valid: [
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); const C = () => <Search onSubmit={load} />;`,
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); const C = () => <Search onSubmit={() => load()} />;`,
+  ],
+  invalid: [
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' }); const C = () => <button onClick={function () { return load(); }} />;`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});

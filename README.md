@@ -58,9 +58,12 @@ site (`save(callOpts)`), may carry `onError`, so those are left alone too.
 A `.catch()` or `.finally()` on the call does not count as handling: with
 `errorPolicy: 'all'` the promise resolves, so `.catch` never runs, and both
 pass the result through. The rules follow it to where it is used, so
-`await save().catch(showToast)` is reported. A concise arrow used as an event
-handler, `onClick={() => save()}`, is reported as well, since React drops
-the value it returns.
+`await save().catch(showToast)` is reported. An event handler on a DOM
+element that returns or discards the call, `<button onClick={() => save()}>`
+or `<button onClick={function () { return save(); }}>`, is reported as
+well, since React drops the value it returns. The same handler on a
+component, `<ConfirmButton onConfirm={() => save()}>`, is not: the
+component may await the promise and read its result.
 
 ## Install
 
