@@ -142,6 +142,17 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     // A logical expression used as a condition: someone reads the value.
     `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
      async function go() { if (cond && (await save()).errors) fail(); }`,
+
+    // A concise arrow whose return value someone may read.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const doSave = () => save();
+     async function go() { const { errors } = await doSave(); check(errors); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function useSaver() { return () => save(); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const C = () => <Form onSubmit={handle(() => save())} />;`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const C = () => <Form submit={() => save()} />;`,
   ],
 
   invalid: [
@@ -329,6 +340,23 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
       code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
              async function go() { cond && await save(); }`,
       errors: [{ messageId: 'ignoredResult' }],
+    },
+    // Concise arrow handlers: the caller drops the return value.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             const C = () => <button onClick={() => save()} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             const C = () => <button onClick={async () => await save({ variables: { id } })} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             el.addEventListener('click', () => save());
+             setTimeout(() => save(), 100);`,
+      errors: [{ messageId: 'ignoredResult' }, { messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.
     {
