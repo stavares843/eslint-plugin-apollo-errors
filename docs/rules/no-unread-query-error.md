@@ -31,6 +31,33 @@ const result = useQuery(GET_ITEMS, { errorPolicy: 'all' });
 return result; // a custom hook handing the whole result to its caller
 ```
 
+## Lazy queries
+
+With `useLazyQuery`, the error reaches your code in two places: the hook's
+state (`const [load, { error }] = useLazyQuery(...)`) and the result each
+`load()` call resolves to. The rule reports the hook when the state does not
+read `error` and either:
+
+- at least one `load()` call ignores its result (discards it, or reads it
+  without `error`), or
+- `load` is never called directly, only passed on (for example
+  `onClick={load}`), where the result is dropped.
+
+One ignoring call is enough, the same way `no-ignored-mutation-errors` reports
+each call on its own: the error of that run is lost even if other calls read
+theirs.
+
+```js
+// Correct: every call reads its result.
+const [load] = useLazyQuery(GET_ITEMS, { errorPolicy: 'all' });
+const { data, error } = await load();
+
+// Incorrect: the second call drops its result.
+const [load] = useLazyQuery(GET_ITEMS, { errorPolicy: 'all' });
+const { error } = await load();
+await load();
+```
+
 ## Options
 
 Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`.

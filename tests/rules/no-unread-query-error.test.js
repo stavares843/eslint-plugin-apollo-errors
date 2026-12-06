@@ -30,6 +30,17 @@ ruleTester.run('no-unread-query-error', rule, {
     // A spread may carry onError, or override errorPolicy.
     `const { data } = useQuery(Q, { errorPolicy: 'all', ...withErrorToast });`,
     `const { data } = useGetUserQuery({ ...withErrorToast, errorPolicy: 'all' });`,
+    // Lazy query: every execute call reads its result.
+    `const [load] = useLazyQuery(Q, { errorPolicy: 'all' });
+     async function go() { const { data, error } = await load(); if (error) show(error); }`,
+    `const [load] = useGetUserLazyQuery({ errorPolicy: 'all' });
+     const go = () => load().then(({ error }) => error && toast(error.message));`,
+    `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+     async function a() { const r = await load(); if (r.error) fail(); }
+     function b() { return load(); }`,
+    // Lazy state with a default.
+    `const [load, { error } = {}] = useLazyQuery(Q, { errorPolicy: 'all' });
+     render(error);`,
   ],
   invalid: [
     {
@@ -76,6 +87,29 @@ ruleTester.run('no-unread-query-error', rule, {
     },
     {
       code: `const { data } = useGetUserQuery({ errorPolicy: 'all' } satisfies QueryOptions);`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    // Lazy query: one execute call ignores its result.
+    {
+      code: `const [load] = useLazyQuery(Q, { errorPolicy: 'all' });
+             async function a() { const { error } = await load(); check(error); }
+             async function b() { await load(); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             const C = () => <button onClick={() => load()}>{data?.name}</button>;`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    // Passed on only: the handler drops the result, and the state never reads error.
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             const C = () => <button onClick={load}>{data?.name}</button>;`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const [load, { data } = {}] = useLazyQuery(Q, { errorPolicy: 'all' });
+             async function go() { const { data: d } = await load(); use(d); }`,
       errors: [{ messageId: 'unreadError' }],
     },
   ],
