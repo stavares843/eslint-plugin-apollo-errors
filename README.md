@@ -132,7 +132,9 @@ when it shows it is Apollo's:
   `@/graphql/hooks` or `my-generated-utils`.
 
 If your generated hooks live somewhere else, set `codegenModules`, for
-example `['^@app/gql$']`. Setting it replaces the default.
+example `['^@app/gql$']`. Setting it replaces the default. An entry in
+`codegenModules` or `apolloModules` that is not a valid regular expression
+stops the lint run with an error that names the option and the entry.
 
 Imports count in any of these forms: `import { useQuery } from 'm'`,
 `import * as Apollo from 'm'`, TypeScript's `import Apollo = require('m')`,
