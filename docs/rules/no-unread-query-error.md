@@ -79,3 +79,17 @@ a module matching `apolloModules` (or not imported at all), a generated hook imp
 module matching `codegenModules`, or a name in `hooks`. So TanStack Query's
 `useInfiniteQuery`, an RTK Query `useSearchQuery` or MUI's `useMediaQuery`
 are left alone.
+
+### `apolloClientVersion`
+
+`3` or `4`. Apollo Client 4 removed `onError` from `useQuery` and
+`useLazyQuery`, so on 4 an `onError` on those hooks (or on a lazy execute
+call) is not counted as handling the error. `useSubscription` and wrappers
+listed in `hooks` keep it. Without the option the version is read from the
+project (an installed `@apollo/client`, or the nearest `package.json` that
+lists it), falling back to 3. See the [README](../../README.md#apollo-client-3-and-4).
+
+```js
+// Incorrect on Apollo Client 4: onError no longer exists on useQuery.
+const { data } = useQuery(GET_ITEMS, { errorPolicy: 'all', onError: report });
+```

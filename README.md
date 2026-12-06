@@ -49,9 +49,9 @@ Both rules understand Apollo's own hooks (`useMutation`, `useQuery`,
 `no-unread-query-error` looks at hooks only.
 
 They stay quiet when the error is visibly handled somewhere: `onError` on the
-hook or the call, the hook's own `error` state read, the result's
-`errors`/`error` read, or the result handed on to other code (returned, passed
-as an argument). Options they cannot read in full, such as a spread
+hook or the call (except where Apollo Client 4 removed it, see below), the
+hook's own `error` state read, the result's `errors`/`error` read, or the
+result handed on to other code (returned, passed as an argument). Options they cannot read in full, such as a spread
 (`{ errorPolicy: 'all', ...withToast }`) or a variable passed at the call
 site (`save(callOpts)`), may carry `onError`, so those are left alone too.
 
@@ -118,8 +118,26 @@ Both rules take the same options.
   // Your own modules that re-export Apollo's hooks, e.g. ['^@/lib/apollo$'].
   // Only used with assumeErrorPolicyAll, see below.
   apolloModules: [],
+  // 3 or 4. By default read from the project, see below.
+  apolloClientVersion: undefined,
 }]
 ```
+
+### Apollo Client 3 and 4
+
+Both versions are supported. They differ in one way that matters here:
+Apollo Client 4 removed `onError` from `useQuery` and `useLazyQuery`, so
+on 4 an `onError` there does not count as handling the error, and
+`no-unread-query-error` asks you to read `error` instead. `onError` on
+`useMutation` (and `useSubscription`) still exists in 4 and still counts,
+as does `onError` on a wrapper hook listed in `hooks`. Results are read the
+same way on both: `errors` (3) or `error` (both).
+
+Set `apolloClientVersion` to `3` or `4` to choose. Without it, the rules
+look from the linted file's directory upwards for an installed
+`node_modules/@apollo/client`, then for a `package.json` that lists
+`@apollo/client`, and use its major version. If neither is found they
+assume 3.
 
 ### `errorPolicy` set in the client's `defaultOptions`
 

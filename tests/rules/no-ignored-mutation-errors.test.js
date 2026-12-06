@@ -237,6 +237,12 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     // A literal errorPolicy at the call site wins over the client default.
     `const client = new ApolloClient({ defaultOptions: { mutate: { errorPolicy: 'all' } } });
      async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'none' }); }`,
+    // useMutation keeps onError in Apollo Client 4.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all', onError: toast });
+             async function go() { await save(); }`,
+      options: [{ apolloClientVersion: 4 }],
+    },
   ],
 
   invalid: [

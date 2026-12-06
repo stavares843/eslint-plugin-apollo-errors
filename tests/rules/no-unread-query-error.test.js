@@ -1,7 +1,11 @@
 'use strict';
 
 const { RuleTester } = require('../setup');
+const path = require('node:path');
 const rule = require('../../lib/rules/no-unread-query-error');
+
+const apollo4File = path.join(__dirname, '../fixtures/apollo4/src/App.tsx');
+const apollo3File = path.join(__dirname, '../fixtures/apollo3-dev/src/App.tsx');
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -87,8 +91,59 @@ ruleTester.run('no-unread-query-error', rule, {
      const { data } = useQuery(GET);`,
     `const client = new ApolloClient({ defaultOptions: { watchQuery: { errorPolicy: 'all' } } });
      const { data } = useQuery(GET, { errorPolicy: 'none' });`,
+    // Apollo Client 3: onError on useQuery / useLazyQuery handles the error.
+    {
+      code: `const { data } = useQuery(GET, { errorPolicy: 'all', onError: report });`,
+      options: [{ apolloClientVersion: 3 }],
+    },
+    {
+      code: `const { data } = useQuery(GET, { errorPolicy: 'all', onError: report });`,
+      filename: apollo3File,
+    },
+    // Apollo Client 4: subscriptions keep onError, and so do wrappers listed in `hooks`.
+    {
+      code: `const { data } = useSubscription(ON_MSG, { errorPolicy: 'all', onError: report });`,
+      options: [{ apolloClientVersion: 4 }],
+    },
+    {
+      code: `const { data } = useAppQuery(GET, { errorPolicy: 'all', onError: report });`,
+      options: [{ apolloClientVersion: 4, hooks: ['useAppQuery'] }],
+    },
+    {
+      code: `const { data, error } = useQuery(GET, { errorPolicy: 'all' }); render(error);`,
+      options: [{ apolloClientVersion: 4 }],
+    },
   ],
   invalid: [
+    // Apollo Client 4 removed onError from useQuery and useLazyQuery, so it handles nothing.
+    {
+      code: `const { data } = useQuery(GET, { errorPolicy: 'all', onError: report });`,
+      options: [{ apolloClientVersion: 4 }],
+      errors: [{ messageId: 'unreadErrorV4' }],
+    },
+    {
+      code: `const { data } = useGetUserQuery({ ...withToast, errorPolicy: 'all' });`,
+      options: [{ apolloClientVersion: 4 }],
+      errors: [{ messageId: 'unreadErrorV4' }],
+    },
+    {
+      code: `const [load] = useLazyQuery(GET, { errorPolicy: 'all', onError: report });
+             async function go() { await load({ onError: report }); }`,
+      options: [{ apolloClientVersion: 4 }],
+      errors: [{ messageId: 'unreadErrorV4' }],
+    },
+    {
+      code: `const [load] = useLazyQuery(GET, { errorPolicy: 'all' });
+             async function go() { await load(opts); }`,
+      options: [{ apolloClientVersion: 4 }],
+      errors: [{ messageId: 'unreadErrorV4' }],
+    },
+    // Detected from the package.json of the linted project.
+    {
+      code: `const { data } = useQuery(GET, { errorPolicy: 'all', onError: report });`,
+      filename: apollo4File,
+      errors: [{ messageId: 'unreadErrorV4' }],
+    },
     // defaultOptions.watchQuery on an ApolloClient created in the same file.
     {
       code: `const client = new ApolloClient({ cache, defaultOptions: { watchQuery: { errorPolicy: 'all' } } });
