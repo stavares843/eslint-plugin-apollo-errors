@@ -153,6 +153,25 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
      const C = () => <Form onSubmit={handle(() => save())} />;`,
     `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
      const C = () => <Form submit={() => save()} />;`,
+
+    // assumeErrorPolicyAll does not cover mutation hooks from other libraries.
+    {
+      code: `import { useMutation } from '@tanstack/react-query';
+             const [save] = useMutation({ mutationFn });
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `import { useUpdatePostMutation } from './services/api';
+             const [save] = useUpdatePostMutation();
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `const [save] = useUpdatePostMutation();
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
   ],
 
   invalid: [
@@ -363,6 +382,29 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
       code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
              const doSave = save;
              async function go() { await doSave(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // assumeErrorPolicyAll with an imported Apollo or codegen hook.
+    {
+      code: `import { useMutation } from '@apollo/client';
+             const [save] = useMutation(SAVE);
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `import { useSaveUserMutation } from '../generated/graphql';
+             const [save] = useSaveUserMutation();
+             async function go() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    // A literal errorPolicy at the call site counts whatever the hook's origin.
+    {
+      code: `import { useUpdatePostMutation } from './services/api';
+             const [save] = useUpdatePostMutation();
+             async function go() { await save({ errorPolicy: 'all' }); }`,
+      options: [{ assumeErrorPolicyAll: true }],
       errors: [{ messageId: 'ignoredResult' }],
     },
     // A project wrapper around useMutation.

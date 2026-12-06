@@ -46,6 +46,38 @@ ruleTester.run('no-unread-query-error', rule, {
       code: `const [load, { data, error }] = useAppLazyQuery(Q, { errorPolicy: 'all' });`,
       options: [{ hooks: ['useAppLazyQuery'] }],
     },
+    // assumeErrorPolicyAll only covers hooks that come from Apollo or codegen.
+    { code: `const { data } = useInfiniteQuery({ queryKey: ['x'], queryFn });`, options: [{ assumeErrorPolicyAll: true }] },
+    { code: `const { data, isError } = useSearchQuery(term);`, options: [{ assumeErrorPolicyAll: true }] },
+    {
+      code: `import { useQuery } from '@tanstack/react-query';
+             const { data } = useQuery({ queryKey: ['x'], queryFn });`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `import { useGetUserQuery } from './services/api';
+             const { data } = useGetUserQuery(id);`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `import useMediaQuery from '@mui/material/useMediaQuery';
+             const wide = useMediaQuery('(min-width:600px)');`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `function useQuery() { return {}; }
+             const { data } = useQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    // codegenModules replaces the default patterns.
+    {
+      code: `import { useGetUserQuery } from '../generated/graphql';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['^@app/gql$'] }],
+    },
+    // A literal errorPolicy still counts, wherever the hook comes from.
+    `import { useGetUserQuery } from './services/api';
+     const { data, error } = useGetUserQuery({ errorPolicy: 'all' });`,
   ],
   invalid: [
     {
@@ -121,6 +153,49 @@ ruleTester.run('no-unread-query-error', rule, {
     {
       code: `const [load, { data }] = useAppLazyQuery(Q, { errorPolicy: 'all' });`,
       options: [{ hooks: ['useAppLazyQuery'] }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    // assumeErrorPolicyAll with hooks that show they are Apollo.
+    {
+      code: `import { useQuery } from '@apollo/client';
+             const { data } = useQuery(GET);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useSuspenseQuery } from '@apollo/client/react';
+             const { data } = useSuspenseQuery(GET);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import * as Apollo from '@apollo/client';
+             const { data } = Apollo.useQuery(GET);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useGetUserQuery } from '../__generated__/types';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useGetUserQuery } from '@/graphql/hooks';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useGetUserQuery } from '@app/gql';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['^@app/gql$'] }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useAppQuery } from './anywhere';
+             const { data } = useAppQuery(GET);`,
+      options: [{ assumeErrorPolicyAll: true, hooks: ['useAppQuery'] }],
       errors: [{ messageId: 'unreadError' }],
     },
   ],

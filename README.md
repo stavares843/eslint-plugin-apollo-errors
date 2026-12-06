@@ -89,10 +89,34 @@ Both rules take the same options.
   assumeErrorPolicyAll: false,
   // Recognise GraphQL Code Generator hooks (use*Mutation, use*Query). Default true.
   codegenHooks: true,
-  // Your own wrapper hooks, e.g. ['useAppMutation'].
+  // Your own wrapper hooks, e.g. ['useAppMutation']. A name ending in
+  // LazyQuery is treated as a lazy query.
   hooks: [],
+  // Modules your generated hooks are imported from, as regular expression
+  // sources. Only used with assumeErrorPolicyAll, see below.
+  codegenModules: ['generated', 'graphql'],
 }]
 ```
+
+### `assumeErrorPolicyAll` and hooks from other libraries
+
+Many libraries have hooks with the same names: TanStack Query's `useQuery`
+and `useMutation`, RTK Query's `useGetUserQuery`, MUI's `useMediaQuery`. A
+hook with a literal `errorPolicy: 'all'` is always checked, but when the
+policy comes only from `assumeErrorPolicyAll`, the rules check a hook only
+when it shows it is Apollo's:
+
+- a name listed in `hooks`: always;
+- Apollo's own hooks (`useQuery`, `useMutation`, `useLazyQuery`, ...): when
+  imported from `@apollo/client` (or a subpath such as
+  `@apollo/client/react`), or when the file does not import them at all;
+- generated hooks (`use*Query`, `use*Mutation`, ...): when imported from a
+  module that matches one of `codegenModules`. The default matches any
+  path containing `generated` or `graphql`, such as
+  `../__generated__/graphql` or `@/graphql/hooks`.
+
+If your generated hooks live somewhere else, set `codegenModules`, for
+example `['^@app/gql$']`. Setting it replaces the default.
 
 ## Tested against a real codebase
 

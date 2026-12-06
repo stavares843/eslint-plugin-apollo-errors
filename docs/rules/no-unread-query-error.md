@@ -60,4 +60,11 @@ await load();
 
 ## Options
 
-Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`. A name in `hooks` that ends in `LazyQuery` is treated as a lazy query (`[execute, state]`); any other name as a plain query.
+Same as [`no-ignored-mutation-errors`](no-ignored-mutation-errors.md): `assumeErrorPolicyAll`, `codegenHooks` (`use*Query`, `use*LazyQuery`, `use*Subscription`), `hooks`, `codegenModules`. A name in `hooks` that ends in `LazyQuery` is treated as a lazy query (`[execute, state]`); any other name as a plain query.
+
+With `assumeErrorPolicyAll`, a hook without a literal `errorPolicy` is only
+checked when it comes from Apollo: one of Apollo's own hooks imported from
+`@apollo/client` (or not imported at all), a generated hook imported from a
+module matching `codegenModules`, or a name in `hooks`. So TanStack Query's
+`useInfiniteQuery`, an RTK Query `useSearchQuery` or MUI's `useMediaQuery`
+are left alone.
