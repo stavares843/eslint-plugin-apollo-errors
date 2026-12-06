@@ -77,8 +77,10 @@ or when the element for that call is never read.
 ## Install
 
 ```sh
-npm install --save-dev eslint-plugin-apollo-errors
+npm install --save-dev github:stavares843/eslint-plugin-apollo-errors
 ```
+
+Not on npm yet: the first npm release is on December 8, 2026.
 
 ### ESLint 9 (flat config)
 
