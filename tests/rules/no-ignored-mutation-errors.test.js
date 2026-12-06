@@ -1,7 +1,7 @@
 'use strict';
 
 const { RuleTester } = require('../setup');
-const rule = require('../../lib/rules/no-ignored-mutation-errors');
+const rule = require('../../dist/rules/no-ignored-mutation-errors');
 
 const ruleTester = new RuleTester({
   languageOptions: {

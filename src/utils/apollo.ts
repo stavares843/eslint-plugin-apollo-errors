@@ -1,27 +1,43 @@
-'use strict';
+// Shared AST helpers. Everything is syntactic (no type information), so the rules also run on plain JavaScript.
+import type { AstNode, Context, RuleOptions, Scope, SourceCodeLike, Variable } from './types';
 
-/**
- * Shared AST helpers for the apollo-errors rules.
- *
- * Everything here is syntactic: the rules look at how a result is used, not at
- * types, so they run without type information and on plain JavaScript.
- */
+export type ErrorPolicy = string | null;
+export type Usage = 'handled' | 'unread' | 'discarded';
+export type HookKind = 'mutation' | 'query' | 'lazyQuery';
+export type HookOrigin = 'custom' | 'apollo' | 'codegen';
+
+export interface KindOptions {
+  extraMutationHooks?: string[];
+  extraQueryHooks?: string[];
+  codegen?: boolean;
+}
+
+export interface ModulePatterns {
+  codegen: RegExp[];
+  apollo: RegExp[];
+}
+
+export interface Calls {
+  calls: AstNode[];
+  escapes: boolean;
+  escapeNodes: AstNode[];
+}
 
 const ERROR_KEYS = new Set(['error', 'errors']);
 
-function getSourceCode(context) {
-  return context.sourceCode ?? context.getSourceCode();
+export function getSourceCode(context: Context): SourceCodeLike {
+  return context.sourceCode ?? context.getSourceCode!();
 }
 
-function getDeclaredVariables(context, node) {
+export function getDeclaredVariables(context: Context, node: AstNode): Variable[] {
   const sourceCode = getSourceCode(context);
   return sourceCode.getDeclaredVariables
     ? sourceCode.getDeclaredVariables(node)
-    : context.getDeclaredVariables(node);
+    : context.getDeclaredVariables!(node);
 }
 
 /** `foo` and `Apollo.foo` both count as a call to `foo`. */
-function calleeName(node) {
+export function calleeName(node: AstNode): string | null {
   const callee = node.callee;
   if (callee.type === 'Identifier') return callee.name;
   if (callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier') {
@@ -33,27 +49,27 @@ function calleeName(node) {
 const TS_WRAPPERS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'TSTypeAssertion']);
 
 /** `x as const`, `x satisfies T`, `x!` and `<T>x` are all just `x`. */
-function unwrapTS(node) {
+export function unwrapTS(node: AstNode): AstNode;
+export function unwrapTS(node: AstNode | null | undefined): AstNode | null | undefined;
+export function unwrapTS(node: AstNode | null | undefined): AstNode | null | undefined {
   let current = node;
   while (current && TS_WRAPPERS.has(current.type)) current = current.expression;
   return current;
 }
 
-/**
- * The options object of a hook call. Apollo's own hooks take it second
- * (`useMutation(DOC, options)`); GraphQL Code Generator hooks take it first
- * (`useSaveUserMutation(options)`).
- */
-function hookOptionsArg(node) {
-  return node.arguments.slice(0, 2).map(unwrapTS).find((a) => a.type === 'ObjectExpression') ?? null;
+/** Apollo's hooks take options second (`useMutation(DOC, options)`), codegen hooks first. */
+export function hookOptionsArg(node: AstNode): AstNode | null {
+  return (node.arguments as AstNode[]).slice(0, 2).map((a) => unwrapTS(a)).find((a) => a.type === 'ObjectExpression') ?? null;
 }
 
 const CODEGEN_MUTATION = /^use[A-Z]\w*Mutation$/;
 const CODEGEN_LAZY_QUERY = /^use[A-Z]\w*LazyQuery$/;
 const CODEGEN_QUERY = /^use[A-Z]\w*(Query|Subscription)$/;
 
-/** 'mutation' | 'query' | 'lazyQuery' | null for a hook name. */
-function hookKind(name, { extraMutationHooks = [], extraQueryHooks = [], codegen = true } = {}) {
+export function hookKind(
+  name: string | null,
+  { extraMutationHooks = [], extraQueryHooks = [], codegen = true }: KindOptions = {},
+): HookKind | null {
   if (!name) return null;
   if (name === 'useMutation' || extraMutationHooks.includes(name)) return 'mutation';
   if (name === 'useLazyQuery') return 'lazyQuery';
@@ -69,31 +85,25 @@ function hookKind(name, { extraMutationHooks = [], extraQueryHooks = [], codegen
 
 const APOLLO_HOOKS = new Set(['useMutation', 'useLazyQuery', 'useQuery', 'useSuspenseQuery', 'useBackgroundQuery', 'useSubscription']);
 
-/**
- * Where a recognised hook name comes from: 'custom' (listed in `hooks`),
- * 'apollo' (one of Apollo's own hook names) or 'codegen' (matched by name).
- */
-function hookOrigin(name, { extraMutationHooks = [], extraQueryHooks = [] } = {}) {
+/** 'custom' (listed in `hooks`), 'apollo' (Apollo's own name) or 'codegen' (matched by name). */
+export function hookOrigin(name: string, { extraMutationHooks = [], extraQueryHooks = [] }: KindOptions = {}): HookOrigin {
   if (extraMutationHooks.includes(name) || extraQueryHooks.includes(name)) return 'custom';
   return APOLLO_HOOKS.has(name) ? 'apollo' : 'codegen';
 }
 
-function getScope(context, node) {
+function getScope(context: Context, node: AstNode): Scope {
   const sourceCode = getSourceCode(context);
-  return sourceCode.getScope ? sourceCode.getScope(node) : context.getScope();
+  return sourceCode.getScope ? sourceCode.getScope(node) : context.getScope!();
 }
 
-/**
- * Where the hook a call uses is bound: `{ kind: 'import', source }` for an
- * import declaration, `{ kind: 'local' }` for any other binding, or
- * `{ kind: 'none' }` when nothing in the file binds it (a global, or a test
- * snippet). For `Apollo.useQuery(...)` the namespace `Apollo` is looked up.
- */
-function hookBinding(context, callNode) {
+type Binding = { kind: 'import'; source: string } | { kind: 'local' } | { kind: 'none' };
+
+/** Where the hook is bound. 'none' means a global or a test snippet; for `Apollo.useQuery` the namespace is looked up. */
+function hookBinding(context: Context, callNode: AstNode): Binding {
   const callee = callNode.callee;
   const id = callee.type === 'MemberExpression' ? callee.object : callee;
   if (id.type !== 'Identifier') return { kind: 'local' };
-  for (let scope = getScope(context, callNode); scope; scope = scope.upper) {
+  for (let scope: Scope | null = getScope(context, callNode); scope; scope = scope.upper) {
     const variable = scope.set.get(id.name);
     if (!variable) continue;
     if (variable.defs.length === 0) return { kind: 'none' };
@@ -104,7 +114,7 @@ function hookBinding(context, callNode) {
 }
 
 /** `require('m')` with a literal module name: the name, else null. */
-function requireSource(node) {
+function requireSource(node: AstNode | null | undefined): string | null {
   const call = unwrapTS(node);
   if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier' || call.callee.name !== 'require') return null;
   const arg = call.arguments[0];
@@ -112,13 +122,13 @@ function requireSource(node) {
 }
 
 /** The module a definition imports from, or null when it is a local binding. */
-function importSource(def) {
+function importSource(def: Variable['defs'][number]): string | null {
   // CommonJS: `const { useQuery } = require('m')` and `const Apollo = require('m')`.
   if (def.type === 'Variable' && def.node.type === 'VariableDeclarator') {
     const id = def.node.id;
     const direct =
       id.type === 'Identifier' ||
-      (id.type === 'ObjectPattern' && id.properties.some((p) => p.type === 'Property' && p.value === def.name));
+      (id.type === 'ObjectPattern' && id.properties.some((p: AstNode) => p.type === 'Property' && p.value === def.name));
     return direct ? requireSource(def.node.init) : null;
   }
   if (def.type !== 'ImportBinding') return null;
@@ -128,40 +138,35 @@ function importSource(def) {
     if (ref.type === 'TSExternalModuleReference' && ref.expression.type === 'Literal') return String(ref.expression.value);
     return null;
   }
-  return def.parent.source.value;
+  return def.parent!.source.value;
 }
 
-/**
- * A `generated` or `__generated__` path segment: GraphQL Code Generator's
- * usual output folders. Other codegen (RTK Query, TanStack Query, urql) can
- * write there too, so projects that mix them set `codegenModules`.
- */
+// GraphQL Code Generator's usual output folders. Other codegen can write there too, hence `codegenModules`.
 const DEFAULT_CODEGEN_MODULES = ['(^|/)generated(/|$)', '(^|/)__generated__(/|$)'];
 
-/**
- * The compiled `codegenModules` and `apolloModules` options:
- * `{ codegen, apollo }`, each a list of RegExps.
- */
-function modulePatterns(options) {
+/** The compiled `codegenModules` and `apolloModules` options. */
+export function modulePatterns(options: RuleOptions): ModulePatterns {
   return {
     codegen: compilePatterns('codegenModules', options.codegenModules ?? DEFAULT_CODEGEN_MODULES),
     apollo: compilePatterns('apolloModules', options.apolloModules ?? []),
   };
 }
 
-/** Compile option entries, naming the option and entry if one is not a valid regular expression. */
-function compilePatterns(option, sources) {
+/** Names the option and entry when one is not a valid regular expression. */
+function compilePatterns(option: string, sources: string[]): RegExp[] {
   return sources.map((source) => {
     try {
       return new RegExp(source);
     } catch (error) {
-      throw new Error(`apollo-errors: invalid regular expression in ${option}: ${JSON.stringify(source)} (${error.message})`);
+      throw new Error(
+        `apollo-errors: invalid regular expression in ${option}: ${JSON.stringify(source)} (${(error as Error).message})`,
+      );
     }
   });
 }
 
 /** Packages that export Apollo's hooks: Apollo Client 3+ and the Apollo 2 era packages. */
-function isApolloModule(source) {
+function isApolloModule(source: string): boolean {
   return (
     source === '@apollo/client' ||
     source.startsWith('@apollo/client/') ||
@@ -171,18 +176,10 @@ function isApolloModule(source) {
 }
 
 /**
- * Whether `assumeErrorPolicyAll` applies to this hook call. Plenty of hooks
- * that are not Apollo match the names (TanStack's useQuery and
- * useInfiniteQuery, RTK Query's useGetUserQuery, MUI's useMediaQuery), so
- * without a literal errorPolicy the hook must show where it comes from:
- *
- * - a name listed in `hooks`: always;
- * - Apollo's own names: imported (or required) from an Apollo package or a
- *   module matching one of `apolloModules`, or not imported at all;
- * - names matched by the codegen pattern: imported from a module matching
- *   one of `codegenModules`.
+ * Whether `assumeErrorPolicyAll` applies. Many non-Apollo hooks share these names, so without a literal
+ * errorPolicy the hook must come from `hooks`, an Apollo (or `apolloModules`) import, or a `codegenModules` import.
  */
-function assumedApolloHook(context, callNode, origin, patterns) {
+export function assumedApolloHook(context: Context, callNode: AstNode, origin: HookOrigin, patterns: ModulePatterns): boolean {
   if (origin === 'custom') return true;
   const binding = hookBinding(context, callNode);
   if (origin === 'apollo') {
@@ -196,7 +193,7 @@ function assumedApolloHook(context, callNode, origin, patterns) {
 }
 
 /** The key of a property, including computed literals like `['errors']`. */
-function propertyKeyName(prop) {
+function propertyKeyName(prop: AstNode): string | null {
   if (prop.type !== 'Property') return null;
   const key = prop.key;
   if (!prop.computed && key.type === 'Identifier') return key.name;
@@ -205,64 +202,54 @@ function propertyKeyName(prop) {
   return null;
 }
 
-function findProperty(objectNode, name) {
+export function findProperty(objectNode: AstNode | null | undefined, name: string): AstNode | null {
   if (!objectNode || objectNode.type !== 'ObjectExpression') return null;
-  return objectNode.properties.find((p) => propertyKeyName(p) === name) ?? null;
+  return (objectNode.properties as AstNode[]).find((p) => propertyKeyName(p) === name) ?? null;
 }
 
-/**
- * The errorPolicy an options object sets: 'all', 'ignore', 'none', null when
- * it does not set one, or 'unknown' when it is set to something we cannot read
- * statically (a variable, a ternary).
- */
-function readErrorPolicy(objectNode) {
+/** 'all', 'ignore', 'none', null when unset, or 'unknown' when set to something not readable statically. */
+export function readErrorPolicy(objectNode: AstNode | null | undefined): ErrorPolicy {
   const prop = findProperty(objectNode, 'errorPolicy');
   if (!prop) return hasOpaqueEntry(objectNode) ? 'unknown' : null;
   // `{ errorPolicy: 'all', ...rest }`: the spread may override it.
-  const index = objectNode.properties.indexOf(prop);
-  if (objectNode.properties.slice(index + 1).some(isOpaque)) return 'unknown';
-  const value = unwrapTS(prop.value);
+  const properties = objectNode!.properties as AstNode[];
+  const index = properties.indexOf(prop);
+  if (properties.slice(index + 1).some(isOpaque)) return 'unknown';
+  const value = unwrapTS(prop.value as AstNode);
   if (value.type === 'Literal' && typeof value.value === 'string') return value.value;
   if (value.type === 'TemplateLiteral' && value.expressions.length === 0) return value.quasis[0].value.cooked;
   return 'unknown';
 }
 
-function hasProperty(objectNode, name) {
+export function hasProperty(objectNode: AstNode | null | undefined, name: string): boolean {
   return findProperty(objectNode, name) !== null;
 }
 
 /** A spread, or a computed key we cannot read: it could hold any property. */
-function isOpaque(prop) {
+function isOpaque(prop: AstNode): boolean {
   if (prop.type === 'SpreadElement') return true;
   return prop.type === 'Property' && propertyKeyName(prop) === null;
 }
 
-function hasOpaqueEntry(objectNode) {
+function hasOpaqueEntry(objectNode: AstNode | null | undefined): boolean {
   return Boolean(objectNode && objectNode.type === 'ObjectExpression' && objectNode.properties.some(isOpaque));
 }
 
-/**
- * The options object sets `name`, or may set it through a spread
- * (`{ errorPolicy: 'all', ...withToast }`) or a computed key.
- */
-function mayHaveProperty(objectNode, name) {
+/** Sets `name`, or may set it through a spread or a computed key. */
+export function mayHaveProperty(objectNode: AstNode | null | undefined, name: string): boolean {
   return hasProperty(objectNode, name) || hasOpaqueEntry(objectNode);
 }
 
-/**
- * Call-site options the rule can read in full: none at all, or a plain
- * object literal without spreads. `save(callOpts)` or `save({ ...o })` may
- * carry onError, so such a call is left alone.
- */
-function isReadableOptions(node) {
+/** No options, or an object literal without spreads. `save(opts)` or `save({ ...o })` may carry onError. */
+export function isReadableOptions(node: AstNode | null | undefined): boolean {
   if (!node) return true;
   const options = unwrapTS(node);
   return options.type === 'ObjectExpression' && !hasOpaqueEntry(options);
 }
 
 /** The variable an identifier refers to or declares, looked up through the scopes. */
-function findVariable(context, id) {
-  for (let scope = getScope(context, id); scope; scope = scope.upper) {
+function findVariable(context: Context, id: AstNode): Variable | null {
+  for (let scope: Scope | null = getScope(context, id); scope; scope = scope.upper) {
     const variable = scope.set.get(id.name);
     if (variable) return variable;
   }
@@ -270,12 +257,10 @@ function findVariable(context, id) {
 }
 
 /**
- * Whether a destructuring target is read anywhere: `{ error }` binds a
- * variable, and the error is only seen if that variable has a read reference.
- * Nested patterns count when any of their bindings is read. Any other target
- * (`({ error: this.err } = ...)`) stores the value, so it counts as read.
+ * A destructured `{ error }` only counts if its variable is read; nested patterns count if any binding is.
+ * Other targets (`({ error: this.err } = ...)`) store the value, so they count as read.
  */
-function bindingIsRead(context, node) {
+function bindingIsRead(context: Context, node: AstNode | null | undefined): boolean {
   if (!node) return false;
   switch (node.type) {
     case 'Identifier': {
@@ -287,43 +272,35 @@ function bindingIsRead(context, node) {
     case 'RestElement':
       return bindingIsRead(context, node.argument);
     case 'ObjectPattern':
-      return node.properties.some((p) => bindingIsRead(context, p.type === 'RestElement' ? p.argument : p.value));
+      return node.properties.some((p: AstNode) => bindingIsRead(context, p.type === 'RestElement' ? p.argument : p.value));
     case 'ArrayPattern':
-      return node.elements.some((e) => bindingIsRead(context, e));
+      return node.elements.some((e: AstNode | null) => bindingIsRead(context, e));
     default:
       return true;
   }
 }
 
-/**
- * An object pattern reads `error` or `errors`: it binds one of them to a
- * variable that is read, or keeps everything in a `...rest` that reads it
- * or hands it on. A key that is destructured but never used does not count.
- */
-function patternReadsErrors(context, pattern) {
+/** Binds `error`/`errors` to a variable that is read, or keeps them in a `...rest` that reads or passes them on. */
+export function patternReadsErrors(context: Context, pattern: AstNode | null | undefined): boolean {
   if (!pattern) return false;
   if (pattern.type === 'AssignmentPattern') return patternReadsErrors(context, pattern.left);
   if (pattern.type !== 'ObjectPattern') return true; // an identifier or array pattern: checked elsewhere
-  return pattern.properties.some((p) => {
+  return pattern.properties.some((p: AstNode) => {
     if (p.type === 'RestElement') {
       if (p.argument.type !== 'Identifier') return true;
       return variableReadsErrors(context, findVariable(context, p.argument));
     }
-    return ERROR_KEYS.has(propertyKeyName(p)) && bindingIsRead(context, p.value);
+    return ERROR_KEYS.has(propertyKeyName(p)!) && bindingIsRead(context, p.value);
   });
 }
 
-/**
- * Whether any reference to `variable` reads `.error` / `.errors`, or lets the
- * whole value escape (passed to a function, returned, spread, reassigned),
- * in which case someone else may read it and the rule stays quiet.
- */
-function variableReadsErrors(context, variable) {
+/** Some reference reads `.error`/`.errors`, or lets the value escape so someone else may read it. */
+export function variableReadsErrors(context: Context, variable: Variable | null | undefined): boolean {
   if (!variable) return true;
   return variable.references.some((ref) => {
     if (ref.init) return false;
     const id = ref.identifier;
-    const parent = id.parent;
+    const parent = id.parent!;
     if (parent.type === 'MemberExpression' && parent.object === id) {
       if (parent.computed) return true;
       return ERROR_KEYS.has(parent.property.name);
@@ -337,12 +314,8 @@ function variableReadsErrors(context, variable) {
 
 const PASS_THROUGH_METHODS = new Set(['catch', 'finally']);
 
-/**
- * `promise.catch(fn)` / `promise.finally(fn)`: when the promise resolves,
- * the outer promise resolves with the same value, so the result passes
- * through. Returns the outer call, or null.
- */
-function passThroughCall(node) {
+/** `promise.catch(fn)` / `.finally(fn)` resolve with the same value: returns the outer call, or null. */
+function passThroughCall(node: AstNode): AstNode | null {
   const member = node.parent;
   if (member?.type !== 'MemberExpression' || member.object !== node || member.computed) return null;
   if (!PASS_THROUGH_METHODS.has(member.property.name)) return null;
@@ -351,26 +324,22 @@ function passThroughCall(node) {
 }
 
 /** Only the initialiser writes to the variable, so it always holds that value. */
-function isNeverReassigned(variable) {
-  return Boolean(variable) && variable.references.every((ref) => ref.init || !ref.isWrite());
+function isNeverReassigned(variable: Variable | undefined): boolean {
+  return Boolean(variable) && variable!.references.every((ref) => ref.init || !ref.isWrite());
 }
 
 /**
- * The direct calls of a function variable, following plain aliases
- * (`const doSave = save`). An alias that is reassigned later
- * (`let run = save; run = other`) may call something else, so it is not
- * followed and counts as an escape. `escapeNodes` lists the identifiers
- * where the function escapes. `escapes` is true when the function is used any
- * other way (passed on, returned, stored), so callers we cannot see exist.
+ * Direct calls of a function variable, following never-reassigned aliases (`const doSave = save`).
+ * Any other use is an escape, listed in `escapeNodes`, since callers we cannot see may exist.
  */
-function callsOf(context, variable, seen = new Set()) {
-  const result = { calls: [], escapes: false, escapeNodes: [] };
+export function callsOf(context: Context, variable: Variable | null | undefined, seen = new Set<Variable>()): Calls {
+  const result: Calls = { calls: [], escapes: false, escapeNodes: [] };
   if (!variable || seen.has(variable)) return result;
   seen.add(variable);
   for (const ref of variable.references) {
     if (ref.init) continue;
     const id = ref.identifier;
-    const parent = id.parent;
+    const parent = id.parent!;
     if (parent.type === 'CallExpression' && parent.callee === id) {
       result.calls.push(parent);
     } else if (
@@ -393,7 +362,7 @@ function callsOf(context, variable, seen = new Set()) {
 }
 
 /** Skip wrappers that do not change what the value is. */
-function climb(node) {
+export function climb(node: AstNode): AstNode {
   let current = node;
   for (;;) {
     const parent = current.parent;
@@ -418,16 +387,12 @@ function climb(node) {
   }
 }
 
-/**
- * How the result of a call (a promise of `{ data, errors }`) is used:
- * 'discarded' when nothing receives it, 'unread' when it is received but
- * its errors are never read, 'handled' otherwise.
- */
-function resultUsage(context, callNode) {
+/** How a call's result (a promise of `{ data, errors }`) is used. */
+export function resultUsage(context: Context, callNode: AstNode): Usage {
   const top = climb(callNode);
   const parent = top.parent;
   if (!parent) return 'handled';
-  const unread = (reads) => (reads ? 'handled' : 'unread');
+  const unread = (reads: boolean): Usage => (reads ? 'handled' : 'unread');
 
   // `await mutate();` / `mutate();` / `void mutate();`
   if (parent.type === 'ExpressionStatement') return 'discarded';
@@ -448,7 +413,7 @@ function resultUsage(context, callNode) {
   // `mutate().then((result) => ...)`
   if (parent.type === 'MemberExpression' && parent.object === top && !parent.computed) {
     const method = parent.property.name;
-    const call = parent.parent;
+    const call = parent.parent!;
     if (method === 'then' && call.type === 'CallExpression' && call.callee === parent) {
       const callback = call.arguments[0];
       if (callback && (callback.type === 'ArrowFunctionExpression' || callback.type === 'FunctionExpression')) {
@@ -483,7 +448,7 @@ function resultUsage(context, callNode) {
 
 const FUNCTION_TYPES = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 
-function enclosingFunction(node) {
+function enclosingFunction(node: AstNode): AstNode | null {
   let current = node.parent;
   while (current && !FUNCTION_TYPES.has(current.type)) current = current.parent;
   return current ?? null;
@@ -492,19 +457,10 @@ function enclosingFunction(node) {
 const PROMISE_COMBINATORS = new Set(['all', 'allSettled', 'any', 'race']);
 
 /**
- * A call inside the array literal handed to Promise.all / allSettled / any /
- * race. any and race resolve with one of the results, so their usage is the
- * usage of the combined call. all and allSettled resolve with an array:
- *
- * - discarded (`await Promise.all([save()])`): the errors are lost;
- * - destructured by position (`const [a] = await Promise.all([save()])`):
- *   with all, the element is the result and is checked like one; with
- *   allSettled, an element that is used at all counts as inspected;
- * - kept whole (`const results = await Promise.allSettled(...)`): read if
- *   the variable is used at all;
- * - anything else: handed on, so 'handled'.
+ * A call inside the array handed to a Promise combinator. any/race take the combined call's usage;
+ * all/allSettled are checked per destructured slot, and a whole-array variable counts if used at all.
  */
-function combinedUsage(context, array, element) {
+function combinedUsage(context: Context, array: AstNode, element: AstNode): Usage {
   const call = array.parent;
   const callee = call?.callee;
   if (call?.type !== 'CallExpression' || call.arguments[0] !== array) return 'handled';
@@ -533,10 +489,10 @@ function combinedUsage(context, array, element) {
   if (target.type === 'Identifier') return bindingIsRead(context, target) ? 'handled' : 'unread';
   if (target.type !== 'ArrayPattern') return 'handled';
   // A spread in the array, or a rest in the pattern, shifts the positions.
-  if (array.elements.some((e) => e?.type === 'SpreadElement')) return 'handled';
+  if (array.elements.some((e: AstNode | null) => e?.type === 'SpreadElement')) return 'handled';
   const index = array.elements.indexOf(element);
   const slots = target.elements.slice(0, index + 1);
-  if (slots.some((e) => e?.type === 'RestElement')) return 'handled';
+  if (slots.some((e: AstNode | null) => e?.type === 'RestElement')) return 'handled';
   const slot = target.elements[index];
   if (!slot) return 'unread';
   if (method === 'allSettled') return bindingIsRead(context, slot) ? 'handled' : 'unread';
@@ -547,15 +503,10 @@ function combinedUsage(context, array, element) {
 const DISCARDING_CALLEES = new Set(['addEventListener', 'setTimeout', 'setInterval']);
 
 /**
- * Whether whoever calls this function (an arrow, or a reference such as
- * `save` in `<button onClick={save}>`) drops its return value. Only cases
- * that are certain: an event handler prop (`onClick={...}`) on a DOM element
- * such as `<button>`, or a callback to addEventListener / setTimeout /
- * setInterval. A component's `on*` prop (`<ConfirmButton onConfirm={...}>`)
- * may await what the handler returns, and a function that is stored,
- * returned or passed anywhere else may have its result read, so those are not.
+ * Only certain cases: an `on*` prop on a DOM element, or an addEventListener/setTimeout/setInterval callback.
+ * A component's `on*` prop may await the result, so it does not count.
  */
-function returnIsDiscarded(fn) {
+export function returnIsDiscarded(fn: AstNode | null | undefined): boolean {
   const parent = fn?.parent;
   if (parent?.type === 'JSXExpressionContainer') {
     const attr = parent.parent;
@@ -571,31 +522,31 @@ function returnIsDiscarded(fn) {
     );
   }
   if (parent?.type === 'CallExpression' && parent.arguments.includes(fn)) {
-    return DISCARDING_CALLEES.has(calleeName(parent));
+    return DISCARDING_CALLEES.has(calleeName(parent)!);
   }
   return false;
 }
 
-/**
- * The defaultOptions of an ApolloClient created in this file with
- * `new ApolloClient({ defaultOptions: { ... } })`. Returns which of
- * `watchQuery` (query hooks), `query` (client.query) and `mutate`
- * (mutation hooks, client.mutate) default to errorPolicy 'all'. A client
- * created in another file is not seen: use assumeErrorPolicyAll for that.
- */
-function clientDefaults(context) {
-  const result = { watchQuery: false, query: false, mutate: false };
+export interface ClientDefaults {
+  watchQuery: boolean;
+  query: boolean;
+  mutate: boolean;
+}
+
+/** Which defaultOptions of a `new ApolloClient(...)` in this file set errorPolicy 'all'. Other files are not seen. */
+export function clientDefaults(context: Context): ClientDefaults {
+  const result: ClientDefaults = { watchQuery: false, query: false, mutate: false };
   const sourceCode = getSourceCode(context);
   if (!sourceCode.text.includes('ApolloClient')) return result;
   const keys = sourceCode.visitorKeys ?? {};
-  const stack = [sourceCode.ast];
+  const stack: AstNode[] = [sourceCode.ast];
   while (stack.length > 0) {
-    const node = stack.pop();
+    const node = stack.pop()!;
     if (node.type === 'NewExpression' && calleeName(node) === 'ApolloClient') {
       const config = node.arguments[0] && unwrapTS(node.arguments[0]);
       const defaults = findProperty(config, 'defaultOptions');
       const defaultsObject = defaults && unwrapTS(defaults.value);
-      for (const key of Object.keys(result)) {
+      for (const key of Object.keys(result) as (keyof ClientDefaults)[]) {
         const entry = findProperty(defaultsObject, key);
         if (entry && readErrorPolicy(unwrapTS(entry.value)) === 'all') result[key] = true;
       }
@@ -611,27 +562,3 @@ function clientDefaults(context) {
   }
   return result;
 }
-
-module.exports = {
-  clientDefaults,
-  assumedApolloHook,
-  modulePatterns,
-  hookOrigin,
-  calleeName,
-  callsOf,
-  hookKind,
-  hookOptionsArg,
-  climb,
-  findProperty,
-  getDeclaredVariables,
-  getSourceCode,
-  hasProperty,
-  isReadableOptions,
-  mayHaveProperty,
-  patternReadsErrors,
-  readErrorPolicy,
-  resultUsage,
-  returnIsDiscarded,
-  unwrapTS,
-  variableReadsErrors,
-};

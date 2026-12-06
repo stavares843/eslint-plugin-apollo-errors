@@ -1,6 +1,5 @@
-'use strict';
-
-const {
+import type { Rule } from 'eslint';
+import {
   assumedApolloHook,
   calleeName,
   callsOf,
@@ -19,12 +18,13 @@ const {
   returnIsDiscarded,
   unwrapTS,
   variableReadsErrors,
-} = require('../utils/apollo');
+} from '../utils/apollo';
+import type { AstNode, Context, RuleOptions } from '../utils/types';
+import type { ErrorPolicy } from '../utils/apollo';
 
 const CLIENT_METHODS = new Set(['mutate', 'query']);
 
-/** @type {import('eslint').Rule.RuleModule} */
-module.exports = {
+const rule: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
@@ -58,31 +58,29 @@ module.exports = {
     },
   },
 
-  create(context) {
-    const options = context.options[0] ?? {};
+  create(eslintContext) {
+    const context = eslintContext as unknown as Context;
+    const options = (context.options[0] ?? {}) as RuleOptions;
     const assumeAll = options.assumeErrorPolicyAll === true;
     const modules = modulePatterns(options);
     const kindOptions = { extraMutationHooks: options.hooks ?? [], codegen: options.codegenHooks !== false };
     // `new ApolloClient({ defaultOptions })` in this file counts like assumeErrorPolicyAll.
     const defaults = clientDefaults(context);
 
-    /**
-     * Does this policy (or the default) mean errors resolve? `assumed` says
-     * whether a missing policy defaults to 'all' here.
-     */
-    function resolvesErrors(policy, assumed) {
+    /** Does this policy mean errors resolve? `assumed` says whether a missing policy defaults to 'all' here. */
+    function resolvesErrors(policy: ErrorPolicy, assumed: boolean) {
       if (policy === 'all') return true;
       if (policy === null) return assumed;
       return false; // 'none' throws, 'ignore' drops errors on purpose, 'unknown' we cannot tell
     }
 
-    function report(callNode) {
+    function report(callNode: AstNode) {
       const usage = resultUsage(context, callNode);
       if (usage === 'handled') return;
       context.report({ node: callNode, messageId: usage === 'discarded' ? 'ignoredResult' : 'ignoredErrors' });
     }
 
-    function checkHook(node, name) {
+    function checkHook(node: AstNode, name: string) {
       const hookOptions = hookOptionsArg(node);
       const hookPolicy = readErrorPolicy(hookOptions);
       const declarator = node.parent;
@@ -132,7 +130,7 @@ module.exports = {
       }
     }
 
-    function checkClientCall(node) {
+    function checkClientCall(node: AstNode) {
       if (node.callee.type !== 'MemberExpression') return;
       const opts = unwrapTS(node.arguments[0]);
       if (!opts || opts.type !== 'ObjectExpression') return;
@@ -145,11 +143,14 @@ module.exports = {
     }
 
     return {
-      CallExpression(node) {
+      CallExpression(callNode) {
+        const node = callNode as unknown as AstNode;
         const name = calleeName(node);
-        if (hookKind(name, kindOptions) === 'mutation') checkHook(node, name);
+        if (hookKind(name, kindOptions) === 'mutation') checkHook(node, name!);
         else if (name && CLIENT_METHODS.has(name)) checkClientCall(node);
       },
     };
   },
 };
+
+export = rule;

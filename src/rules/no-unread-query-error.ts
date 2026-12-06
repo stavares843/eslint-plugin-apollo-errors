@@ -1,6 +1,5 @@
-'use strict';
-
-const {
+import type { Rule } from 'eslint';
+import {
   assumedApolloHook,
   calleeName,
   callsOf,
@@ -19,11 +18,12 @@ const {
   returnIsDiscarded,
   unwrapTS,
   variableReadsErrors,
-} = require('../utils/apollo');
-const { apolloClientVersion } = require('../utils/version');
+} from '../utils/apollo';
+import type { ErrorPolicy } from '../utils/apollo';
+import { apolloClientVersion } from '../utils/version';
+import type { AstNode, Context, RuleOptions } from '../utils/types';
 
-/** @type {import('eslint').Rule.RuleModule} */
-module.exports = {
+const rule: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
@@ -54,8 +54,9 @@ module.exports = {
     },
   },
 
-  create(context) {
-    const options = context.options[0] ?? {};
+  create(eslintContext) {
+    const context = eslintContext as unknown as Context;
+    const options = (context.options[0] ?? {}) as RuleOptions;
     const assumeAll = options.assumeErrorPolicyAll === true;
     const modules = modulePatterns(options);
     const kindOptions = { extraQueryHooks: options.hooks ?? [], codegen: options.codegenHooks !== false };
@@ -64,7 +65,7 @@ module.exports = {
     const messageId = isV4 ? 'unreadErrorV4' : 'unreadError';
 
     /** Whether onError on this hook (or its execute calls) still exists and sees errors. */
-    function onErrorCounts(name) {
+    function onErrorCounts(name: string) {
       if (!isV4) return true;
       // Subscriptions keep onError in 4, and a wrapper in `hooks` may take its own.
       return /Subscription$/.test(name) || hookOrigin(name, kindOptions) === 'custom';
@@ -73,14 +74,14 @@ module.exports = {
     // `new ApolloClient({ defaultOptions: { watchQuery } })` in this file counts like assumeErrorPolicyAll.
     const assumed = assumeAll || clientDefaults(context).watchQuery;
 
-    function resolvesErrors(policy) {
+    function resolvesErrors(policy: ErrorPolicy) {
       if (policy === 'all') return true;
       if (policy === null) return assumed;
       return false;
     }
 
     /** The hook's result (or lazy state) reads `error`, or hands it on. */
-    function stateReadsError(declarator, pattern) {
+    function stateReadsError(declarator: AstNode, pattern: AstNode | null | undefined): boolean {
       if (!pattern) return false;
       if (pattern.type === 'AssignmentPattern') return stateReadsError(declarator, pattern.left);
       if (pattern.type === 'ObjectPattern') return patternReadsErrors(context, pattern);
@@ -92,19 +93,10 @@ module.exports = {
     }
 
     /**
-     * `const [load, state] = useLazyQuery(...)`. The error reaches the code
-     * through the state or through what each `load()` call resolves to. Like
-     * the mutation rule, which reports per call, one call that ignores its
-     * result is enough: the error of that run is lost. So the hook is
-     * reported when the state does not read `error` and either some call
-     * ignores its result, or nothing calls `load` directly and every place
-     * it is handed on certainly drops the result (an `on*` prop of a DOM
-     * element, an addEventListener / setTimeout / setInterval callback).
-     * Handed on anywhere else (returned, passed as a prop to a component),
-     * the receiver may read what it resolves to, so it is left alone, the
-     * same way the mutation rule treats a mutate function it cannot follow.
+     * `const [load, state] = useLazyQuery(...)`: lost when the state skips `error` and some `load()` ignores its
+     * result, or `load` is only handed to places that certainly drop it (DOM `on*` props, timers, listeners).
      */
-    function lazyErrorIsLost(declarator, onError) {
+    function lazyErrorIsLost(declarator: AstNode, onError: boolean) {
       const [execEl, stateEl] = declarator.id.elements;
       if (stateReadsError(declarator, stateEl)) return false;
       if (execEl?.type !== 'Identifier') return true;
@@ -121,7 +113,8 @@ module.exports = {
     }
 
     return {
-      CallExpression(node) {
+      CallExpression(callNode) {
+        const node = callNode as unknown as AstNode;
         const name = calleeName(node);
         const kind = hookKind(name, kindOptions);
         const isQuery = kind === 'query';
@@ -132,8 +125,8 @@ module.exports = {
         const policy = readErrorPolicy(hookOptions);
         if (!resolvesErrors(policy)) return;
         // Policy only from assumeErrorPolicyAll: the hook must look like Apollo.
-        if (policy === null && !assumedApolloHook(context, node, hookOrigin(name, kindOptions), modules)) return;
-        const onError = onErrorCounts(name);
+        if (policy === null && !assumedApolloHook(context, node, hookOrigin(name!, kindOptions), modules)) return;
+        const onError = onErrorCounts(name!);
         if (onError && mayHaveProperty(hookOptions, 'onError')) return; // a spread may carry onError
 
         const declarator = node.parent;
@@ -155,3 +148,5 @@ module.exports = {
     };
   },
 };
+
+export = rule;

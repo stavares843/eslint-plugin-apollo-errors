@@ -4,7 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { Linter } = require('eslint');
-const plugin = require('../lib');
+const plugin = require('../dist');
 
 const eslintMajor = Number(require('eslint/package.json').version.split('.')[0]);
 
