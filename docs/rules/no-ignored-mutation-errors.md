@@ -23,6 +23,9 @@ const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' }); // hook err
 await save().catch(showToast);             // .catch never runs: the promise resolves
 <button onClick={() => save()} />          // React drops the returned result
 <button onClick={function () { return save(); }} />
+<button onClick={save} />                  // same: the handler's promise is dropped
+await Promise.all([save(), refetch()]);    // combined result discarded
+const [{ data }] = await Promise.all([save()]); // errors never read
 
 await client.mutate({ mutation: SAVE, errorPolicy: 'all' });
 ```
@@ -42,6 +45,10 @@ const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });
 return save(); // the caller decides
 
 <ConfirmButton onConfirm={() => save()} /> // the component may read the result
+<ConfirmButton onConfirm={save} />
+
+const [{ errors }] = await Promise.all([save(), refetch()]);
+const results = await Promise.allSettled([save()]); // used later: counts as inspected
 
 const [save] = useMutation(SAVE); // default policy: errors throw
 ```
@@ -61,7 +68,9 @@ such as `{ errorPolicy: 'all', ...withToast }`, or `save(callOpts)`) may carry
 ### Event handlers
 
 A handler that returns the call (`() => save()`, `() => { return save(); }`,
-`function () { return save(); }`) passes the result to whoever calls it.
+`function () { return save(); }`), or the mutate function passed as is
+(`onClick={save}`, `addEventListener('click', save)`), passes the result to
+whoever calls it.
 The rule reports it only when that caller certainly drops the value: an
 `on*` prop of a DOM element written in lowercase (`<button>`, `<form>`), or
 a callback to `addEventListener`, `setTimeout` or `setInterval`. An `on*`

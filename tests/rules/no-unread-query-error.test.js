@@ -84,6 +84,20 @@ ruleTester.run('no-unread-query-error', rule, {
     `const { data, ...rest } = useQuery(Q, { errorPolicy: 'all' }); if (rest.error) fail();`,
   ],
   invalid: [
+    // Some calls read their result, but `onClick={load}` drops one.
+    {
+      code: `function C() {
+               const [load] = useLazyQuery(Q, { errorPolicy: 'all' });
+               async function go() { const { error } = await load(); if (error) show(error); }
+               return <button onClick={load} />;
+             }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const [load] = useLazyQuery(Q, { errorPolicy: 'all' });
+             async function go() { await Promise.all([load()]); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
     // `error` destructured but never used: the error is still lost.
     {
       code: `const { data, error } = useQuery(Q, { errorPolicy: 'all' }); render(data);`,

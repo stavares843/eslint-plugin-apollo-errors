@@ -185,9 +185,113 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
      async function go() { const { errors: e = [] } = await save(); if (e.length) fail(); }`,
     // The whole tuple returned from a custom hook.
     `function useSave() { return useMutation(SAVE, { errorPolicy: 'all' }); }`,
+    // Handler references: fine when the hook reads its error, has onError, or the policy throws.
+    `const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });
+     const el = <button onClick={save}>{error?.message}</button>;`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all', onError: toast });
+     const el = <button onClick={save} />;`,
+    `const [save] = useMutation(SAVE);
+     const el = <button onClick={save} />;`,
+    // Passed to something that may read the result.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const el = <Form submit={save} />;`,
+    // A component's on* prop may await the promise and read errors.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const el = <ConfirmButton onConfirm={save} />;`,
+
+    // Promise combinators whose results are read.
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const [{ errors }] = await Promise.all([save()]); if (errors) fail(); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const [r] = await Promise.all([save()]); if (r.errors) fail(); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const results = await Promise.allSettled([save(), other()]); check(results); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const [a] = await Promise.allSettled([save()]); log(a.status); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     function go() { return Promise.all([save()]); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { errors } = await Promise.race([save(), timeout()]); if (errors) fail(); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const [...all] = await Promise.all([save()]); check(all); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const [a] = await Promise.all([...pending, save()]); check(a); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { await Promise.all(list.map(() => save())); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { const { 0: first } = await Promise.all([save()]); check(first); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     async function go() { await Other.all([save()]); }`,
+    `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+     const go = () => Promise.all([save()]);`,
   ],
 
   invalid: [
+    // `onClick={save}`: React drops the promise, and with it the errors.
+    {
+      code: `function C() {
+               const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+               return <button onClick={save}>Save</button>;
+             }`,
+      errors: [{ messageId: 'handlerDropsResult', data: { name: 'save' } }],
+    },
+    {
+      code: `const [save] = useSaveMutation({ errorPolicy: 'all' });
+             const doSave = save;
+             el.addEventListener('click', doSave);`,
+      errors: [{ messageId: 'handlerDropsResult', data: { name: 'doSave' } }],
+    },
+    // Promise.all / allSettled whose result is never read.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await Promise.all([save(), refetch()]); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await Promise.allSettled([save()]); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             const el = <button onClick={() => Promise.all([save()])} />;`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const [{ data }] = await Promise.all([save()]); use(data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const [r] = await Promise.all([save()]); use(r.data); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const [, b] = await Promise.all([save(), other()]); use(b); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const [a] = await Promise.allSettled([save()]); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { const results = await Promise.allSettled([save()]); }`,
+      errors: [{ messageId: 'ignoredErrors' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { void Promise.all([save()]); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' });
+             async function go() { await Promise.any([save()]); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
     // The hook's `error` is destructured but never used, so it does not handle anything.
     {
       code: `const [save, { error }] = useMutation(SAVE, { errorPolicy: 'all' });

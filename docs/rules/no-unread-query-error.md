@@ -42,14 +42,16 @@ read `error` and either:
 
 - at least one `load()` call ignores its result (discards it, or reads it
   without `error`), or
-- `load` is never called directly, and every place it is passed to drops
-  the result: an `on*` prop of a DOM element (`<button onClick={load}>`),
-  or a callback to `addEventListener`, `setTimeout` or `setInterval`.
+- `load` is passed where the result is certainly dropped: an `on*` prop of
+  a DOM element (`<button onClick={load}>`), or a callback to
+  `addEventListener`, `setTimeout` or `setInterval`. This counts even when
+  other calls read the result, or
+- `load` is never called directly and is not handed on anywhere else.
 
 If `load` is handed on anywhere else (returned from a custom hook, passed
 as a prop to a component, given to another function), the receiver may
-read what it resolves to, so the hook is not reported. The mutation rule
-treats a mutate function it cannot follow the same way.
+read what it resolves to, so that use alone is not reported. The mutation
+rule treats a mutate function it cannot follow the same way.
 
 One ignoring call is enough, the same way `no-ignored-mutation-errors` reports
 each call on its own: the error of that run is lost even if other calls read

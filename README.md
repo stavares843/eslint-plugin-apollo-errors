@@ -64,10 +64,13 @@ A `.catch()` or `.finally()` on the call does not count as handling: with
 pass the result through. The rules follow it to where it is used, so
 `await save().catch(showToast)` is reported. An event handler on a DOM
 element that returns or discards the call, `<button onClick={() => save()}>`
-or `<button onClick={function () { return save(); }}>`, is reported as
-well, since React drops the value it returns. The same handler on a
-component, `<ConfirmButton onConfirm={() => save()}>`, is not: the
-component may await the promise and read its result.
+or `<button onClick={function () { return save(); }}>`, or that is the
+function itself, `<button onClick={save}>`, is reported as well, since React
+drops the value it returns. The same handler on a component,
+`<ConfirmButton onConfirm={() => save()}>`, is not: the component may await
+the promise and read its result. A call inside `Promise.all([...])` or
+`Promise.allSettled([...])` is reported when the combined result is dropped,
+or when the element for that call is never read.
 
 ## Install
 
