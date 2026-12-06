@@ -181,7 +181,13 @@ ruleTester.run('no-unread-query-error', rule, {
       errors: [{ messageId: 'unreadError' }],
     },
     {
-      code: `import { useGetUserQuery } from '@/graphql/hooks';
+      code: `import { useGetUserQuery } from '@/generated/hooks';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `import { useGetUserQuery } from 'generated';
              const { data } = useGetUserQuery();`,
       options: [{ assumeErrorPolicyAll: true }],
       errors: [{ messageId: 'unreadError' }],
@@ -210,6 +216,43 @@ ruleTester.run('no-unread-query-error: TypeScript import-equals', rule, {
   invalid: [
     {
       code: `import Apollo = require('@apollo/client'); const { data } = Apollo.useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});
+
+// The default codegenModules match whole `generated` / `__generated__` path
+// segments only, not any module whose name contains the word.
+ruleTester.run('no-unread-query-error: default codegenModules', rule, {
+  valid: [
+    {
+      code: `import { useInfiniteQuery as useGetUserQuery } from 'my-graphql-utils';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `import { useGetUserQuery } from '@/graphql/hooks';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    {
+      code: `import { useGetUserQuery } from 'pregenerated-hooks';
+             const { data } = useGetUserQuery();`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+    // TanStack codegen writing to generated/: set codegenModules to tell them apart.
+    {
+      code: `import { useGetUserQuery } from './generated/graphql';
+             const { data } = useGetUserQuery(client, { id });`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['(^|/)__generated__(/|$)'] }],
+    },
+  ],
+  invalid: [
+    // Non-Apollo codegen inside a generated/ folder still matches the default.
+    {
+      code: `import { useGetUserQuery } from './generated/graphql';
+             const { data } = useGetUserQuery(client, { id });`,
       options: [{ assumeErrorPolicyAll: true }],
       errors: [{ messageId: 'unreadError' }],
     },

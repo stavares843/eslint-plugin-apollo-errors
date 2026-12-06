@@ -104,7 +104,7 @@ Both rules take the same options.
   hooks: [],
   // Modules your generated hooks are imported from, as regular expression
   // sources. Only used with assumeErrorPolicyAll, see below.
-  codegenModules: ['generated', 'graphql'],
+  codegenModules: ['(^|/)generated(/|$)', '(^|/)__generated__(/|$)'],
 }]
 ```
 
@@ -121,12 +121,22 @@ when it shows it is Apollo's:
   imported from `@apollo/client` (or a subpath such as
   `@apollo/client/react`), or when the file does not import them at all;
 - generated hooks (`use*Query`, `use*Mutation`, ...): when imported from a
-  module that matches one of `codegenModules`. The default matches any
-  path containing `generated` or `graphql`, such as
-  `../__generated__/graphql` or `@/graphql/hooks`.
+  module that matches one of `codegenModules`. The default matches a
+  `generated` or `__generated__` path segment, such as
+  `../__generated__/graphql` or `@/generated/hooks`, but not
+  `@/graphql/hooks` or `my-generated-utils`.
 
 If your generated hooks live somewhere else, set `codegenModules`, for
 example `['^@app/gql$']`. Setting it replaces the default.
+
+**Other codegen in the same folders.** The default looks only at the path,
+not at what generated the file. RTK Query, urql and TanStack Query codegen
+(`@graphql-codegen/typescript-react-query`) also produce `use*Query` and
+`use*Mutation` hooks, often in a `generated` folder. If your project has
+any of those under `generated/` or `__generated__/`, set `codegenModules`
+explicitly to match only your Apollo output, for example
+`['^@/__generated__/apollo$']`. Otherwise their hooks are checked as if
+they were Apollo's.
 
 ## Tested against a real codebase
 

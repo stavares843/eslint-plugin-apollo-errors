@@ -449,3 +449,30 @@ ruleTester.run('no-ignored-mutation-errors: TypeScript import-equals', rule, {
     },
   ],
 });
+
+ruleTester.run('no-ignored-mutation-errors: default codegenModules', rule, {
+  valid: [
+    // RTK Query codegen in a generated/ folder: excluded by setting codegenModules.
+    {
+      code: `import { useSaveMutation } from '@/store/generated/api';
+             const [save] = useSaveMutation();
+             async function g() { await save({ id }); }`,
+      options: [{ assumeErrorPolicyAll: true, codegenModules: ['^@/graphql/'] }],
+    },
+    {
+      code: `import { useSaveMutation } from 'graphql-mutations';
+             const [save] = useSaveMutation();
+             async function g() { await save({ id }); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+    },
+  ],
+  invalid: [
+    {
+      code: `import { useSaveMutation } from '@/store/generated/api';
+             const [save] = useSaveMutation();
+             async function g() { await save({ id }); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});
