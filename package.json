@@ -28,8 +28,7 @@
     "node": ">=18.18"
   },
   "scripts": {
-    "test": "node --test tests/rules/*.test.js",
-    "lint:example": "eslint -c examples/eslint.config.js examples/"
+    "test": "node --test tests/rules/*.test.js"
   },
   "peerDependencies": {
     "eslint": ">=8.40.0"
