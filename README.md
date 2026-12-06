@@ -2,6 +2,8 @@
 
 ESLint rules that catch GraphQL errors your Apollo Client code never reads.
 
+![Terminal animation of eslint-plugin-apollo-errors running](https://raw.githubusercontent.com/stavares843/eslint-plugin-apollo-errors/main/media/eslint-plugin-apollo-errors.gif)
+
 With Apollo's default `errorPolicy` (`'none'`), a GraphQL error rejects the
 promise, so a `try/catch` sees it. With `errorPolicy: 'all'`, the same error
 **resolves**: it comes back in the result next to partial data, and nothing
