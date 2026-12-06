@@ -67,5 +67,13 @@ ruleTester.run('no-unread-query-error', rule, {
       options: [{ hooks: ['useAppQuery'] }],
       errors: [{ messageId: 'unreadError' }],
     },
+    {
+      code: `const { data } = useQuery(Q, { errorPolicy: 'all' as const });`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+    {
+      code: `const { data } = useGetUserQuery({ errorPolicy: 'all' } satisfies QueryOptions);`,
+      errors: [{ messageId: 'unreadError' }],
+    },
   ],
 });

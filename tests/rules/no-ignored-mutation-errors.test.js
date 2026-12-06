@@ -220,6 +220,32 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
       options: [{ assumeErrorPolicyAll: true }],
       errors: [{ messageId: 'ignoredResult' }],
     },
+    // `as const`, `satisfies` and `!` around the policy or the options object.
+    {
+      code: `const [save] = useMutation(SAVE, { errorPolicy: 'all' as const });
+             async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const opts = { errorPolicy: 'all' } as const;
+             const [save] = useMutation(SAVE, { errorPolicy: 'all' } as const);
+             async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useSaveMutation({ errorPolicy: 'all' } satisfies Options);
+             async function go() { await save(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `async function go() { await client.mutate({ mutation: SAVE, errorPolicy: 'all' as const }!); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+    {
+      code: `const [save] = useMutation(SAVE);
+             async function go() { await save({ errorPolicy: 'all' } as const); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
     // A project wrapper around useMutation.
     {
       code: `const [save] = useAppMutation(SAVE, { errorPolicy: 'all' });
