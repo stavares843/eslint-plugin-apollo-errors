@@ -435,3 +435,17 @@ ruleTester.run('no-ignored-mutation-errors', rule, {
     },
   ],
 });
+
+// TypeScript `import X = require(...)` has no `source`; it used to crash the rule.
+ruleTester.run('no-ignored-mutation-errors: TypeScript import-equals', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: `import Apollo = require('@apollo/client');
+             const [save] = Apollo.useMutation(S);
+             async function g() { await save(); }`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});

@@ -200,3 +200,18 @@ ruleTester.run('no-unread-query-error', rule, {
     },
   ],
 });
+
+// TypeScript `import X = require(...)` has no `source`; it used to crash the rule.
+ruleTester.run('no-unread-query-error: TypeScript import-equals', rule, {
+  valid: [
+    // `import G = Gen.Hooks` is a namespace alias, not a module: a local binding.
+    { code: `import G = Gen.Hooks; const { data } = G.useGetUserQuery();`, options: [{ assumeErrorPolicyAll: true }] },
+  ],
+  invalid: [
+    {
+      code: `import Apollo = require('@apollo/client'); const { data } = Apollo.useQuery(S);`,
+      options: [{ assumeErrorPolicyAll: true }],
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});
