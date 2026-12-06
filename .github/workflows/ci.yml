@@ -5,14 +5,24 @@ on:
   pull_request:
 jobs:
   test:
+    name: test (node ${{ matrix.node }}, eslint ${{ matrix.eslint }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node: [20, 22, 24]
+        eslint: ['9']
+        include:
+          # ESLint 8 is still in the peer range. The tests run on its flat
+          # config RuleTester (see tests/setup.js).
+          - node: 22
+            eslint: '8.57'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
       - run: npm install
+      - if: matrix.eslint != '9'
+        run: npm install --no-save eslint@${{ matrix.eslint }}
+      - run: node -e "console.log('eslint', require('eslint/package.json').version)"
       - run: npm test

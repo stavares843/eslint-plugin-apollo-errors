@@ -1,8 +1,7 @@
 'use strict';
 
-const { RuleTester } = require('eslint');
+const { RuleTester } = require('../setup');
 const rule = require('../../lib/rules/no-ignored-mutation-errors');
-require('../setup');
 
 const ruleTester = new RuleTester({
   languageOptions: {
