@@ -330,3 +330,16 @@ ruleTester.run('no-unread-query-error: Apollo modules', rule, {
     },
   ],
 });
+
+// An alias reassigned after its initialiser may call something else.
+ruleTester.run('no-unread-query-error: reassigned alias', rule, {
+  valid: [],
+  invalid: [
+    {
+      code: `const [load, { data }] = useLazyQuery(Q, { errorPolicy: 'all' });
+             let run = load;
+             async function g() { await run(); }`,
+      errors: [{ messageId: 'unreadError' }],
+    },
+  ],
+});

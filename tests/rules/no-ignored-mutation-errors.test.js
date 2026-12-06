@@ -510,3 +510,24 @@ ruleTester.run('no-ignored-mutation-errors: Apollo modules', rule, {
     },
   ],
 });
+
+// An alias reassigned after its initialiser may call something else.
+ruleTester.run('no-ignored-mutation-errors: reassigned alias', rule, {
+  valid: [
+    `const [save] = useMutation(S, { errorPolicy: 'all' });
+     let run = save; if (x) run = other;
+     async function g() { await run(); }`,
+    `const [save] = useMutation(S, { errorPolicy: 'all' });
+     let run = save; run = async () => ({});
+     async function g() { await run(); }`,
+  ],
+  invalid: [
+    // A `let` alias that is never reassigned is still followed.
+    {
+      code: `const [save] = useMutation(S, { errorPolicy: 'all' });
+             let run = save;
+             async function g() { await run(); }`,
+      errors: [{ messageId: 'ignoredResult' }],
+    },
+  ],
+});
