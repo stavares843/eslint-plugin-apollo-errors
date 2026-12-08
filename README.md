@@ -1,5 +1,7 @@
 # eslint-plugin-apollo-errors
 
+[![npm](https://img.shields.io/npm/v/eslint-plugin-apollo-errors)](https://www.npmjs.com/package/eslint-plugin-apollo-errors)
+
 ESLint rules that catch GraphQL errors your Apollo Client code never reads.
 
 ![Terminal animation of eslint-plugin-apollo-errors running](https://raw.githubusercontent.com/stavares843/eslint-plugin-apollo-errors/main/media/eslint-plugin-apollo-errors.gif)
