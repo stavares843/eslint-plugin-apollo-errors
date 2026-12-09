@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-apollo-errors",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ESLint rules that catch Apollo Client GraphQL errors your code never reads (errorPolicy 'all' results)",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
